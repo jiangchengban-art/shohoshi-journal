@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>初押し・初戻し トレード記録</title>
+<meta name="description" content="初押し・初戻し手法のトレード記録。狙う波の型・合図・チェック項目・損切りと1:2/1:3/1:4の3分割利確を記録し、型ごとの成績を集計する。">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#111,#eeeae4);--mute:light-dark(#5d5853,#a39d96);--rule:light-dark(#d3cec7,#37322d);--acc:light-dark(#c8371e,#ef6a4f);--long:light-dark(#1d6b3a,#6fce93);--short:light-dark(#b3261e,#f08a80);--warn:light-dark(#8a6400,#e2b850)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header{background:#111;color:#f4f1ec}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:16px}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.15;margin:0;flex:1 1 auto}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;color:#cfc9c1;border:1px solid #4a453f}
+nav button[aria-selected=true]{background:#c8371e;border-color:#c8371e;color:#fff;font-weight:700}
+main{padding:20px 0 60px}
+h2{font-size:22px;line-height:1.25;margin:0 0 12px}
+h3{font-size:17px;margin:0 0 10px}
+.card{background:var(--panel);border-top:3px solid var(--ink);padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);min-height:44px;padding:8px 10px;border-radius:2px;width:100%}
+textarea{min-height:88px;resize:vertical}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer;border-radius:2px}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.small{min-height:36px;font-size:14px;padding:0 10px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);cursor:pointer;font-size:15px}
+.seg input:focus-visible+label{outline:2px solid var(--acc)}
+.seg input:checked+label{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:700}
+.seg .long:checked+label{background:var(--long);border-color:var(--long);color:#fff}
+.seg .short:checked+label{background:var(--short);border-color:var(--short);color:#fff}
+.checks{display:grid;gap:6px}
+.checks label{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--rule);background:var(--bg);cursor:pointer}
+.checks input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--acc)}
+.checks .bonus{border-style:dashed}
+.checks small{display:block;color:var(--mute);font-size:13px}
+.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:10px;font-variant-numeric:tabular-nums}
+.lv div{background:var(--bg);padding:6px 8px;border:1px solid var(--rule)}
+.lv b{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.exits{display:grid;gap:8px}
+.exit{display:grid;grid-template-columns:7em minmax(0,1fr) minmax(0,9em) 4.5em;gap:8px;align-items:center}
+.exit .r{text-align:end;font-weight:700;font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--rule);padding-top:10px;margin-top:4px}
+.total b{font-size:28px;font-variant-numeric:tabular-nums}
+.pos{color:var(--long)}.neg{color:var(--short)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.warn{color:var(--warn);font-weight:700}
+.hidden{display:none!important}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:start;white-space:nowrap;font-size:15px}
+th{font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+td.n,th.n{text-align:end}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover{background:var(--bg)}
+.tag{display:inline-block;padding:0 6px;font-size:13px;border:1px solid var(--rule)}
+.tag.long{color:var(--long);border-color:var(--long)}.tag.short{color:var(--short);border-color:var(--short)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin-bottom:16px}
+.kpi div{background:var(--panel);padding:12px;border-top:3px solid var(--ink)}
+.kpi b{display:block;font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.bar{height:10px;background:var(--rule);position:relative;min-width:60px}
+.bar i{position:absolute;top:0;bottom:0}
+dialog{border:0;background:var(--panel);color:var(--ink);padding:20px;max-width:min(520px,92vw)}
+dialog::backdrop{background:#0008}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:2px;z-index:20}
+@media(max-width:600px){.exit{grid-template-columns:minmax(0,1fr) 4.5em}.exit select,.exit input{grid-column:1/-1}.lv{grid-template-columns:repeat(3,minmax(0,1fr))}td,th{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>初押し・初戻し トレード記録</h1>
+<nav role="tablist">
+<button role="tab" data-tab="form" aria-selected="true">記録する</button>
+<button role="tab" data-tab="list" aria-selected="false">一覧</button>
+<button role="tab" data-tab="stats" aria-selected="false">集計</button>
+<button role="tab" data-tab="data" aria-selected="false">データ</button>
+</nav>
+</div></header>
+
+<main class="wrap">
+<p class="warn hidden" id="backupWarn"></p>
+
+<!-- 記録する -->
+<section id="tab-form">
+<form id="f" autocomplete="off">
+<h2 id="formTitle">新しい記録</h2>
+
+<div class="card">
+<h3>基本</h3>
+<div class="grid">
+<div class="f"><span class="note" style="margin:0">種類</span>
+<div class="seg"><input type="radio" name="status" id="st-entry" value="entry" checked><label for="st-entry">エントリー</label><input type="radio" name="status" id="st-skip" value="skip"><label for="st-skip">見送り</label></div></div>
+<div class="f"><span class="note" style="margin:0">方向</span>
+<div class="seg"><input type="radio" class="long" name="dir" id="dir-long" value="long" checked><label for="dir-long">買い（ロング）</label><input type="radio" class="short" name="dir" id="dir-short" value="short"><label for="dir-short">売り（ショート）</label></div></div>
+<label class="f">エントリー日時<input type="datetime-local" id="dt" required></label>
+<label class="f">通貨ペア・銘柄<input id="pair" list="pairs" placeholder="USDJPY" required></label>
+</div>
+<datalist id="pairs"><option>USDJPY</option><option>EURUSD</option><option>GBPUSD</option><option>GBPJPY</option><option>EURJPY</option><option>AUDUSD</option><option>AUDJPY</option><option>USDCAD</option><option>USDCHF</option><option>XAUUSD</option><option>BTCUSD</option><option>NAS100</option><option>US500</option><option>JP225</option></datalist>
+<label class="f hidden" id="skipBox" style="margin-top:12px">見送った理由<input id="skipReason" placeholder="例：1:2までに4時間足の高値がある"></label>
+</div>
+
+<div class="card">
+<h3>狙う波と合図</h3>
+<div class="grid">
+<label class="f">狙う波の型<select id="wave" required></select></label>
+<label class="f">1時間足の合図<select id="signal" required>
+<option value="">選んでください</option>
+<option value="pattern">パターン完成の抜け（ダブルボトム・三尊・切り上げ等）</option>
+<option value="ma">MAの収束→拡散（1時間足MAが4時間足MAから離れ始める）</option>
+<option value="both">両方</option>
+<option value="other">その他</option>
+</select></label>
+</div>
+<p class="note" id="waveNote"></p>
+</div>
+
+<div class="card">
+<h3>チェック</h3>
+<div class="checks" id="checks"></div>
+<p class="note">加点以外の5つは入る条件です。足りなくても保存できますが、集計で「条件を満たしたトレード」と分けて比べられます。</p>
+</div>
+
+<div class="card">
+<h3>価格と目標</h3>
+<div class="grid">
+<label class="f">エントリー価格<input type="number" step="any" id="entry" inputmode="decimal"></label>
+<label class="f" id="slLabel">損切り（LC）<input type="number" step="any" id="sl" inputmode="decimal"></label>
+<label class="f">ロット（合計）<input type="number" step="any" id="lot" inputmode="decimal" placeholder="例：0.3"></label>
+</div>
+<div class="lv" id="levels"></div>
+<p class="note" id="lvNote">エントリー価格と損切りを入れると、1:1〜1:4 の価格が出ます。</p>
+</div>
+
+<div class="card">
+<h3>決済（3分割：1/3ずつ 1:2・1:3・1:4）</h3>
+<div class="exits" id="exits"></div>
+<div class="checks" style="margin-top:10px"><label><input type="checkbox" id="moveBe"><span>1:2 に届いたあと、残りの損切りを建値に移した<small>未決事項「建値に移すか」を決めるためのデータ</small></span></label></div>
+<div class="total"><span>合計（R）<small class="note" style="display:inline"> 1R＝エントリーから損切りまでの幅</small></span><b id="totalR">—</b></div>
+<div class="grid" style="margin-top:12px">
+<label class="f">損益（円・任意）<input type="number" step="any" id="pnl" inputmode="decimal"></label>
+</div>
+</div>
+
+<div class="card">
+<h3>チャートとメモ</h3>
+<div class="grid">
+<label class="f">日足チャートのURL<input type="url" id="u1" placeholder="TradingViewのスナップショット等"></label>
+<label class="f">4時間足チャートのURL<input type="url" id="u4"></label>
+<label class="f">1時間足チャートのURL<input type="url" id="uh"></label>
+</div>
+<label class="f" style="margin-top:12px">メモ（どの波を狙ったか、反省点）<textarea id="memo"></textarea></label>
+</div>
+
+<div class="row">
+<button type="submit" class="main" id="saveBtn">保存する</button>
+<button type="button" id="resetBtn">入力をクリア</button>
+<button type="button" id="delBtn" class="hidden">この記録を削除</button>
+</div>
+</form>
+</section>
+
+<!-- 一覧 -->
+<section id="tab-list" class="hidden">
+<h2>一覧</h2>
+<div class="row" style="margin-bottom:12px">
+<select id="fltWave" aria-label="型で絞り込み" style="width:auto"></select>
+<select id="fltStatus" aria-label="種類で絞り込み" style="width:auto"><option value="">すべて</option><option value="entry">エントリー</option><option value="skip">見送り</option></select>
+<span class="note" id="listCount" style="margin:0"></span>
+</div>
+<div class="scroll"><table><thead><tr><th>日時</th><th>銘柄</th><th>方向</th><th>狙う波</th><th>合図</th><th class="n">条件</th><th class="n">R</th><th>種類</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">行を押すと編集できます。</p>
+</section>
+
+<!-- 集計 -->
+<section id="tab-stats" class="hidden">
+<h2>集計</h2>
+<p class="note" style="margin-top:-6px">決済が終わったエントリーだけを数えます（1つでも「未決済」があれば除外）。見送りは別の表で、入っていたらの結果を出します。</p>
+<div class="kpi" id="kpi"></div>
+<div class="card"><h3>狙う波の型ごと</h3><div class="scroll"><table id="byWave"></table></div></div>
+<div class="card"><h3>合図ごと</h3><div class="scroll"><table id="bySignal"></table></div></div>
+<div class="card"><h3>条件・加点・建値移動</h3><div class="scroll"><table id="byCond"></table></div></div>
+<div class="card"><h3>見送りの「入っていたら」</h3><div class="scroll"><table id="bySkip"></table></div></div>
+</section>
+
+<!-- データ -->
+<section id="tab-data" class="hidden">
+<h2>データ</h2>
+<div class="card">
+<h3>バックアップ</h3>
+<p>記録はこのブラウザの中だけに保存されています。ブラウザのデータ削除や端末の変更で消えるので、定期的に書き出してください。</p>
+<div class="row"><button class="main" id="expJson">JSONで書き出す</button><button id="expCsv">CSVで書き出す（Excel用）</button></div>
+<p class="note" id="lastExp"></p>
+</div>
+<div class="card">
+<h3>読み込み</h3>
+<p>書き出したJSONを読み込みます。同じ記録は、更新日時が新しい方を残します。</p>
+<input type="file" id="impFile" accept=".json,application/json">
+</div>
+<div class="card">
+<h3>この端末の記録</h3>
+<p id="dataInfo"></p>
+</div>
+</section>
+</main>
+
+<dialog id="dlg"><p id="dlgMsg"></p><div class="row"><button class="main" id="dlgOk">OK</button><button id="dlgCancel">やめる</button></div></dialog>
+
+<script>
+{
+const KEY='shohoshi_journal_v1', EXP='shohoshi_journal_last_export';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const WAVES=[
+ ['base','基本形：4時間足の波を1時間足の根っこから','4時間足の転換後の初押し・初戻し（4時間足第3波）を、1時間足の合図で入る。'],
+ ['up','1段上：日足の波を4時間足の根っこから','日足第3波を、4時間足の第1波・第3波から獲る。大きく伸ばす。4時間足第2波の戻しは想定内。'],
+ ['down','1段下：1時間足の波を15分足の根っこから','1時間足第3波を、15分足の合図で入る。執行足は15分足。値幅は小さめ。'],
+ ['w1','第1波：転換直後の4時間足第1波','あまり伸びない局面。早めの利確を考える。'],
+ ['w5','第5波：第3波のあとの第5波','伸びにくい・高値掴みのリスク。第3波が伸びなかったときは5波でも伸びることがある。'],
+ ['adj','調整波：押し目・戻り目を作る動き','上位足の押し目形成の下げ・戻り目形成の上昇（MAまでの乖離を埋める動き）。上位足とは逆向き。'],
+ ['other','その他','メモに内容を書く。'],
+];
+const WN=Object.fromEntries(WAVES.map(w=>[w[0],w[1].split('：')[0]]));
+const SIG={pattern:'パターン抜け',ma:'MA収束→拡散',both:'両方',other:'その他'};
+const CHECKS=[
+ ['c1','日足：この方向が有利','日足の流れ・MAの向きがこの方向'],
+ ['c2','4時間足：転換後の{初押し}の形','転換 → 最初の{押し} → 再{上昇}が見えている'],
+ ['c3','1時間足：入る合図が出た','パターン完成の{高値}抜け、またはMAの収束→拡散'],
+ ['c4','損切り：{切り上げた安値の下}','LCの位置が決まっている'],
+ ['c5','1:2 までに強い壁がない','壁があれば入らない'],
+ ['c6','加点：グランビルの中のグランビル','日足MA↔4時間足MA と 4時間足MA↔1時間足MA の収束→拡散が同時',1],
+];
+const FLIP={long:{'初押し':'初押し','押し':'押し','上昇':'上昇','高値':'高値','切り上げた安値の下':'切り上げた安値の下'},short:{'初押し':'初戻し','押し':'戻し','上昇':'下落','高値':'安値','切り上げた安値の下':'切り下げた高値の上'}};
+const PARTS=[2,3,4];
+const OUT={open:'未決済',tp:'目標到達',be:'建値',sl:'損切り',px:'途中決済（価格）'};
+
+let DB=[];
+try{DB=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){DB=[]}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('保存できませんでした（容量不足の可能性）')}};
+const live=()=>DB.filter(r=>!r.deleted);
+let editing=null;
+
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2200)}
+function ask(msg){return new Promise(res=>{$('dlgMsg').textContent=msg;const d=$('dlg');d.showModal();const done=v=>{d.close();$('dlgOk').onclick=$('dlgCancel').onclick=null;res(v)};$('dlgOk').onclick=()=>done(true);$('dlgCancel').onclick=()=>done(false)})}
+const val=n=>document.querySelector(`input[name=${n}]:checked`)?.value;
+const num=id=>{const v=$(id).value;return v===''?null:Number(v)};
+const localNow=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+
+// 選択肢
+$('wave').innerHTML='<option value="">選んでください</option>'+WAVES.map(w=>`<option value="${w[0]}">${esc(w[1])}</option>`).join('');
+$('fltWave').innerHTML='<option value="">すべての型</option>'+WAVES.map(w=>`<option value="${w[0]}">${esc(WN[w[0]])}</option>`).join('');
+$('wave').onchange=()=>{$('waveNote').textContent=WAVES.find(w=>w[0]===$('wave').value)?.[2]||''};
+
+function drawChecks(){
+  const d=val('dir')||'long',f=FLIP[d],keep=Object.fromEntries(CHECKS.map(c=>[c[0],$(c[0])?.checked]));
+  const tr=s=>s.replace(/\{(.+?)\}/g,(_,k)=>f[k]);
+  $('checks').innerHTML=CHECKS.map(c=>`<label class="${c[3]?'bonus':''}"><input type="checkbox" id="${c[0]}"${keep[c[0]]?' checked':''}><span>${esc(tr(c[1]))}<small>${esc(tr(c[2]))}</small></span></label>`).join('');
+  $('slLabel').firstChild.textContent=d==='long'?'損切り（LC：切り上げた安値の下）':'損切り（LC：切り下げた高値の上）';
+}
+function drawExits(){
+  $('exits').innerHTML=PARTS.map((p,i)=>`<div class="exit"><span>1/3 → 1:${p}</span><select id="o${i}">${Object.entries(OUT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input type="number" step="any" id="x${i}" inputmode="decimal" placeholder="決済価格" aria-label="決済価格"><span class="r" id="r${i}">—</span></div>`).join('');
+}
+function risk(e,s,d){if(e==null||s==null)return null;const w=d==='long'?e-s:s-e;return w>0?w:null}
+function partR(o,px,p,e,w,d){
+  if(o==='tp')return p; if(o==='be')return 0; if(o==='sl')return -1;
+  if(o==='px'&&px!=null&&w)return (d==='long'?px-e:e-px)/w; return null;
+}
+function calc(){
+  const d=val('dir'),e=num('entry'),s=num('sl'),w=risk(e,s,d);
+  const dec=Math.max(...[e,s].filter(v=>v!=null).map(v=>(String(v).split('.')[1]||'').length),0)+1;
+  if(w){const sg=d==='long'?1:-1;$('levels').innerHTML=[['LC',s],...[1,2,3,4].map(k=>['1:'+k,e+sg*w*k])].map(([k,v])=>`<div><b>${k}</b>${v.toFixed(dec)}</div>`).join('');$('lvNote').textContent=`1R＝${w.toFixed(dec)}`}
+  else{$('levels').innerHTML='';$('lvNote').textContent=e!=null&&s!=null?'損切りの位置が方向と逆です（買いならエントリーより下、売りなら上）':'エントリー価格と損切りを入れると、1:1〜1:4 の価格が出ます。'}
+  let tot=0,open=false;
+  PARTS.forEach((p,i)=>{const o=$('o'+i).value;$('x'+i).classList.toggle('hidden',o!=='px');const r=partR(o,num('x'+i),p,e,w,d);$('r'+i).textContent=r==null?'—':(r>0?'+':'')+r.toFixed(2);$('r'+i).className='r '+(r>0?'pos':r<0?'neg':'');if(r==null)open=true;else tot+=r/3});
+  const t=$('totalR');t.textContent=open?'—':(tot>0?'+':'')+tot.toFixed(2)+'R';t.className=open?'':tot>0?'pos':tot<0?'neg':'';
+}
+function recR(r){const w=risk(r.entry,r.sl,r.dir);let t=0;for(let i=0;i<3;i++){const x=partR(r.exits?.[i]?.o,r.exits?.[i]?.px,PARTS[i],r.entry,w,r.dir);if(x==null)return null;t+=x/3}return t}
+
+function readForm(){
+  return {dir:val('dir'),status:val('status'),dt:$('dt').value,pair:$('pair').value.trim().toUpperCase(),skipReason:$('skipReason').value.trim(),
+    wave:$('wave').value,signal:$('signal').value,checks:Object.fromEntries(CHECKS.map(c=>[c[0],$(c[0]).checked])),
+    entry:num('entry'),sl:num('sl'),lot:num('lot'),exits:PARTS.map((p,i)=>({o:$('o'+i).value,px:num('x'+i)})),
+    moveBe:$('moveBe').checked,pnl:num('pnl'),urls:{d1:$('u1').value.trim(),h4:$('u4').value.trim(),h1:$('uh').value.trim()},memo:$('memo').value};
+}
+function fillForm(r){
+  $(r.dir==='short'?'dir-short':'dir-long').checked=true;$(r.status==='skip'?'st-skip':'st-entry').checked=true;
+  $('dt').value=r.dt||'';$('pair').value=r.pair||'';$('skipReason').value=r.skipReason||'';$('wave').value=r.wave||'';$('signal').value=r.signal||'';
+  drawChecks();CHECKS.forEach(c=>$(c[0]).checked=!!r.checks?.[c[0]]);
+  $('entry').value=r.entry??'';$('sl').value=r.sl??'';$('lot').value=r.lot??'';
+  PARTS.forEach((p,i)=>{$('o'+i).value=r.exits?.[i]?.o||'open';$('x'+i).value=r.exits?.[i]?.px??''});
+  $('moveBe').checked=!!r.moveBe;$('pnl').value=r.pnl??'';$('u1').value=r.urls?.d1||'';$('u4').value=r.urls?.h4||'';$('uh').value=r.urls?.h1||'';$('memo').value=r.memo||'';
+  $('wave').onchange();syncStatus();calc();
+}
+function resetForm(){editing=null;$('f').reset();$('dt').value=localNow();drawChecks();drawExits();$('waveNote').textContent='';syncStatus();calc();$('formTitle').textContent='新しい記録';$('delBtn').classList.add('hidden');$('saveBtn').textContent='保存する'}
+function syncStatus(){$('skipBox').classList.toggle('hidden',val('status')!=='skip')}
+
+$('f').addEventListener('input',e=>{if(e.target.name==='dir')drawChecks();if(e.target.name==='status')syncStatus();calc()});
+$('f').addEventListener('change',calc);
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();const r=readForm();
+  const miss=CHECKS.filter(c=>!c[3]&&!r.checks[c[0]]).length;
+  if(r.status==='entry'&&miss&&!(await ask(`入る条件のうち ${miss} つにチェックがありません。このまま保存しますか？`)))return;
+  const now=new Date().toISOString();
+  if(editing){const i=DB.findIndex(x=>x.id===editing);DB[i]={...DB[i],...r,updatedAt:now}}
+  else DB.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),...r,createdAt:now,updatedAt:now});
+  persist();toast(editing?'更新しました':'保存しました');resetForm();renderAll();
+});
+$('resetBtn').onclick=resetForm;
+$('delBtn').onclick=async()=>{if(!editing||!(await ask('この記録を削除しますか？')))return;const i=DB.findIndex(x=>x.id===editing);DB[i]={...DB[i],deleted:true,updatedAt:new Date().toISOString()};persist();toast('削除しました');resetForm();renderAll();show('list')};
+
+// 一覧
+function fmtDt(s){return s?s.replace('T',' ').replace(/-/g,'/'):''}
+const fR=r=>r==null?'—':(r>0?'+':'')+r.toFixed(2);
+function renderList(){
+  const fw=$('fltWave').value,fs=$('fltStatus').value;
+  const rs=live().filter(r=>(!fw||r.wave===fw)&&(!fs||r.status===fs)).sort((a,b)=>(b.dt||'').localeCompare(a.dt||''));
+  $('listCount').textContent=`${rs.length}件`;
+  $('rows').innerHTML=rs.map(r=>{const R=recR(r),ok=CHECKS.filter(c=>!c[3]&&r.checks?.[c[0]]).length;return `<tr class="click" data-id="${esc(r.id)}"><td>${esc(fmtDt(r.dt))}</td><td>${esc(r.pair)}</td><td><span class="tag ${r.dir}">${r.dir==='long'?'買い':'売り'}</span></td><td>${esc(WN[r.wave]||'')}</td><td>${esc(SIG[r.signal]||'')}</td><td class="n">${ok}/5${r.checks?.c6?' ＋':''}</td><td class="n ${R>0?'pos':R<0?'neg':''}">${fR(R)}</td><td>${r.status==='skip'?'見送り':'エントリー'}</td></tr>`}).join('')||'<tr><td colspan="8">まだ記録がありません</td></tr>';
+}
+$('rows').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const r=DB.find(x=>x.id===tr.dataset.id);editing=r.id;fillForm(r);$('formTitle').textContent='記録を編集';$('delBtn').classList.remove('hidden');$('saveBtn').textContent='更新する';show('form');scrollTo(0,0)};
+$('fltWave').onchange=$('fltStatus').onchange=renderList;
+
+// 集計
+function agg(rs){const R=rs.map(recR).filter(v=>v!=null),n=R.length,w=R.filter(v=>v>0).length,sum=R.reduce((a,b)=>a+b,0),gp=R.filter(v=>v>0).reduce((a,b)=>a+b,0),gl=-R.filter(v=>v<0).reduce((a,b)=>a+b,0);return {n,w,wr:n?w/n:null,avg:n?sum/n:null,sum,pf:gl?gp/gl:(gp?Infinity:null)}}
+function tbl(id,groups){
+  const A=groups.map(([k,rs])=>[k,agg(rs)]),mx=Math.max(1,...A.map(([,a])=>Math.abs(a.avg||0)));
+  $(id).innerHTML='<thead><tr><th></th><th class="n">件数</th><th class="n">勝率</th><th class="n">平均R</th><th></th><th class="n">合計R</th><th class="n">PF</th></tr></thead><tbody>'+A.map(([k,a])=>`<tr><td>${esc(k)}</td><td class="n">${a.n}</td><td class="n">${a.wr==null?'—':Math.round(a.wr*100)+'%'}</td><td class="n ${a.avg>0?'pos':a.avg<0?'neg':''}">${fR(a.avg)}</td><td><div class="bar">${a.avg!=null?`<i style="${a.avg>=0?'left:50%':'right:50%'};width:${Math.abs(a.avg)/mx*50}%;background:var(${a.avg>=0?'--long':'--short'})"></i>`:''}</div></td><td class="n">${fR(a.n?a.sum:null)}</td><td class="n">${a.pf==null?'—':a.pf===Infinity?'∞':a.pf.toFixed(2)}</td></tr>`).join('')+'</tbody>';
+}
+function renderStats(){
+  const E=live().filter(r=>r.status!=='skip'),S=live().filter(r=>r.status==='skip'),a=agg(E);
+  $('kpi').innerHTML=[['決済済み',a.n+'件'],['勝率',a.wr==null?'—':Math.round(a.wr*100)+'%'],['平均',a.avg==null?'—':fR(a.avg)+'R'],['合計',a.n?fR(a.sum)+'R':'—'],['PF',a.pf==null?'—':a.pf===Infinity?'∞':a.pf.toFixed(2)],['見送り',S.length+'件']].map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('');
+  tbl('byWave',WAVES.map(w=>[WN[w[0]],E.filter(r=>r.wave===w[0])]));
+  tbl('bySignal',Object.entries(SIG).map(([k,v])=>[v,E.filter(r=>r.signal===k)]));
+  const full=r=>CHECKS.every(c=>c[3]||r.checks?.[c[0]]);
+  tbl('byCond',[['条件を全部満たした',E.filter(full)],['条件が欠けていた',E.filter(r=>!full(r))],['加点あり',E.filter(r=>r.checks?.c6)],['加点なし',E.filter(r=>!r.checks?.c6)],['建値に移した',E.filter(r=>r.moveBe)],['建値に移さなかった',E.filter(r=>!r.moveBe)],['買い',E.filter(r=>r.dir==='long')],['売り',E.filter(r=>r.dir==='short')]]);
+  tbl('bySkip',[['見送り全体',S],...WAVES.map(w=>[WN[w[0]],S.filter(r=>r.wave===w[0])]).filter(([,rs])=>rs.length)]);
+}
+
+// データ
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const stamp=()=>localNow().replace(/[-:T]/g,'').slice(0,12);
+function markExp(){try{localStorage.setItem(EXP,new Date().toISOString())}catch(e){}renderData()}
+$('expJson').onclick=()=>{dl(`shohoshi-journal-${stamp()}.json`,JSON.stringify({app:'shohoshi-journal',v:1,exportedAt:new Date().toISOString(),records:DB},null,1),'application/json');markExp()};
+$('expCsv').onclick=()=>{
+  const H=['日時','銘柄','種類','方向','狙う波','合図',...CHECKS.map(c=>c[1].replace(/\{(.+?)\}/g,'$1')),'エントリー','損切り','ロット','1:2分','1:3分','1:4分','合計R','建値移動','損益円','見送り理由','メモ','日足URL','4時間足URL','1時間足URL'];
+  const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const L=live().map(r=>[fmtDt(r.dt),r.pair,r.status==='skip'?'見送り':'エントリー',r.dir==='long'?'買い':'売り',WN[r.wave]||'',SIG[r.signal]||'',...CHECKS.map(c=>r.checks?.[c[0]]?'○':''),r.entry,r.sl,r.lot,...[0,1,2].map(i=>{const x=r.exits?.[i];return x?.o==='px'?x.px:OUT[x?.o]||''}),recR(r)?.toFixed(2)??'',r.moveBe?'○':'',r.pnl,r.skipReason,r.memo,r.urls?.d1,r.urls?.h4,r.urls?.h1]);
+  dl(`shohoshi-journal-${stamp()}.csv`,'﻿'+[H,...L].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');markExp();
+};
+$('impFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text()),rs=Array.isArray(j)?j:j.records;if(!Array.isArray(rs))throw 0;
+    let add=0,up=0;for(const r of rs){if(!r?.id)continue;const i=DB.findIndex(x=>x.id===r.id);if(i<0){DB.push(r);add++}else if((r.updatedAt||'')>(DB[i].updatedAt||'')){DB[i]=r;up++}}
+    persist();renderAll();toast(`追加 ${add}件・更新 ${up}件`)}catch(err){toast('読み込めませんでした（このツールのJSONではありません）')}
+  e.target.value='';
+};
+function renderData(){
+  let last=null;try{last=localStorage.getItem(EXP)}catch(e){}
+  $('lastExp').textContent=last?`最後に書き出した日時：${fmtDt(new Date(new Date(last)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16))}`:'まだ書き出していません';
+  $('dataInfo').textContent=`記録 ${live().length}件（削除済み ${DB.length-live().length}件を含めず）`;
+  const days=last?(Date.now()-new Date(last))/864e5:null,w=$('backupWarn');
+  const need=live().length>0&&(days==null||days>14);w.classList.toggle('hidden',!need);
+  w.textContent=need?(days==null?'まだバックアップを書き出していません。「データ」から書き出してください。':`最後のバックアップから${Math.floor(days)}日たっています。「データ」から書き出してください。`):'';
+}
+
+// タブ
+function show(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['form','list','stats','data'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));try{localStorage.setItem('shohoshi_journal_tab',t)}catch(e){}}
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)show(b.dataset.tab)};
+function renderAll(){renderList();renderStats();renderData()}
+
+resetForm();renderAll();
+try{const t=localStorage.getItem('shohoshi_journal_tab');if(t&&t!=='form')show(t)}catch(e){}
+}
+</script>
+</body>
+</html>
