@@ -2,88 +2,84 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>初押し・初戻し トレード記録</title>
 <meta name="description" content="初押し・初戻し手法のトレード記録。エントリーの形（転換・初押し・継続）・合図・チェック項目・損切りと1:2/1:3/1:4の3分割利確を記録し、形ごとの成績を集計する。">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#111,#eeeae4);--mute:light-dark(#5d5853,#a39d96);--rule:light-dark(#d3cec7,#37322d);--acc:light-dark(#c8371e,#ef6a4f);--long:light-dark(#1d6b3a,#6fce93);--short:light-dark(#b3261e,#f08a80);--warn:light-dark(#8a6400,#e2b850)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
-header{background:#111;color:#f4f1ec}
-header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:16px}
-h1{font-size:clamp(22px,4vw,30px);line-height:1.15;margin:0;flex:1 1 auto}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav button{background:transparent;color:#cfc9c1;border:1px solid #4a453f}
-nav button[aria-selected=true]{background:#c8371e;border-color:#c8371e;color:#fff;font-weight:700}
-main{padding:20px 0 60px}
-h2{font-size:22px;line-height:1.25;margin:0 0 12px}
-h3{font-size:17px;margin:0 0 10px}
-.card{background:var(--panel);border-top:3px solid var(--ink);padding:16px;margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
-label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
-input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);min-height:44px;padding:8px 10px;border-radius:2px;width:100%}
-textarea{min-height:88px;resize:vertical}
-button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer;border-radius:2px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Hiragino Sans","Yu Gothic UI","Meiryo",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+.wrap{max-width:900px;margin:0 auto;padding:0 10px}
+header{background:#111;color:#f4f1ec;padding-top:env(safe-area-inset-top)}
+header .wrap{padding:8px 10px}
+h1{font-size:15px;line-height:1.3;margin:0;font-weight:700}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#111;border-top:1px solid #333;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:transparent;color:#b9b2a9;border:0;border-radius:0;min-height:52px;font-size:13px;padding:0 4px;border-top:3px solid transparent}
+nav button[aria-selected=true]{color:#fff;font-weight:700;border-top-color:#c8371e}
+main{padding:10px 0 16px}
+h2{font-size:17px;line-height:1.3;margin:0 0 8px}
+h3{font-size:14px;margin:0 0 6px}
+.card{background:var(--panel);border-top:2px solid var(--ink);padding:10px 12px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+label.f{display:grid;gap:2px;font-size:12px;color:var(--mute)}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);min-height:38px;padding:5px 8px;border-radius:2px;width:100%}
+textarea{min-height:64px;resize:vertical}
+button{font:inherit;font-size:14px;min-height:38px;padding:0 12px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);cursor:pointer;border-radius:2px}
 button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
-button.small{min-height:36px;font-size:14px;padding:0 10px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg{display:flex;flex-wrap:wrap;gap:3px}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
-.seg label{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);cursor:pointer;font-size:15px}
+.seg label{display:flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--rule);background:var(--bg);cursor:pointer;font-size:14px}
 .seg input:focus-visible+label{outline:2px solid var(--acc)}
 .seg input:checked+label{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:700}
 .seg .long:checked+label{background:var(--long);border-color:var(--long);color:#fff}
 .seg .short:checked+label{background:var(--short);border-color:var(--short);color:#fff}
-.checks{display:grid;gap:6px}
-.checks label{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--rule);background:var(--bg);cursor:pointer}
-.checks input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--acc)}
+.checks{display:grid;gap:3px}
+.checks label{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border:1px solid var(--rule);background:var(--bg);cursor:pointer;font-size:14px;line-height:1.4}
+.checks input{width:18px;height:18px;min-height:0;flex:none;margin-top:1px;accent-color:var(--acc)}
 .checks .bonus{border-style:dashed}
-.checks small{display:block;color:var(--mute);font-size:13px}
-.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:10px;font-variant-numeric:tabular-nums}
-.lv div{background:var(--bg);padding:6px 8px;border:1px solid var(--rule)}
-.lv b{display:block;font-size:13px;color:var(--mute);font-weight:400}
-.exits{display:grid;gap:8px}
-.exit{display:grid;grid-template-columns:7em minmax(0,1fr) minmax(0,9em) 4.5em;gap:8px;align-items:center}
+.checks small{display:block;color:var(--mute);font-size:12px}
+.lv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin-top:6px;font-variant-numeric:tabular-nums;font-size:13px}
+.lv div{background:var(--bg);padding:3px 6px;border:1px solid var(--rule)}
+.lv b{display:block;font-size:11px;color:var(--mute);font-weight:400}
+.exits{display:grid;gap:5px}
+.exit{display:grid;grid-template-columns:5.5em minmax(0,1fr) minmax(0,8em) 3.8em;gap:6px;align-items:center;font-size:13px}
 .exit .r{text-align:end;font-weight:700;font-variant-numeric:tabular-nums}
-.total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--rule);padding-top:10px;margin-top:4px}
-.total b{font-size:28px;font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--rule);padding-top:6px;margin-top:4px}
+.total b{font-size:20px;font-variant-numeric:tabular-nums}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pos{color:var(--long)}.neg{color:var(--short)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.note{font-size:14px;color:var(--mute);margin:6px 0 0}
-.warn{color:var(--warn);font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.note{font-size:12px;color:var(--mute);margin:4px 0 0}
+.warn{color:var(--warn);font-weight:700;font-size:13px;margin:0 0 8px}
 .hidden{display:none!important}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;background:var(--panel);font-variant-numeric:tabular-nums}
-th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:start;white-space:nowrap;font-size:15px}
-th{font-size:13px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
+th,td{padding:5px 7px;border-bottom:1px solid var(--rule);text-align:start;white-space:nowrap;font-size:13px}
+th{font-size:12px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
 td.n,th.n{text-align:end}
 tbody tr.click{cursor:pointer}
 tbody tr.click:hover{background:var(--bg)}
-.tag{display:inline-block;padding:0 6px;font-size:13px;border:1px solid var(--rule)}
+.tag{display:inline-block;padding:0 4px;font-size:12px;border:1px solid var(--rule)}
 .tag.long{color:var(--long);border-color:var(--long)}.tag.short{color:var(--short);border-color:var(--short)}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin-bottom:16px}
-.kpi div{background:var(--panel);padding:12px;border-top:3px solid var(--ink)}
-.kpi b{display:block;font-size:28px;line-height:1.2;font-variant-numeric:tabular-nums}
-.kpi span{font-size:13px;color:var(--mute)}
-.bar{height:10px;background:var(--rule);position:relative;min-width:60px}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.kpi div{background:var(--panel);padding:6px 8px;border-top:2px solid var(--ink)}
+.kpi b{display:block;font-size:18px;line-height:1.25;font-variant-numeric:tabular-nums}
+.kpi span{font-size:11px;color:var(--mute)}
+.bar{height:8px;background:var(--rule);position:relative;min-width:50px}
 .bar i{position:absolute;top:0;bottom:0}
-dialog{border:0;background:var(--panel);color:var(--ink);padding:20px;max-width:min(520px,92vw)}
+dialog{border:0;background:var(--panel);color:var(--ink);padding:16px;max-width:min(480px,92vw)}
 dialog::backdrop{background:#0008}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:2px;z-index:20}
-@media(max-width:600px){.exit{grid-template-columns:minmax(0,1fr) 4.5em}.exit select,.exit input{grid-column:1/-1}.lv{grid-template-columns:repeat(3,minmax(0,1fr))}td,th{font-size:13px}}
+.toast{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:2px;z-index:20;font-size:13px}
+.save{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));background:var(--bg);padding:6px 0}
+@media(min-width:700px){.kpi{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:600px){.exit{grid-template-columns:5.5em minmax(0,1fr) 3.8em}.exit input{grid-column:2/3}.lv{grid-template-columns:repeat(5,minmax(0,1fr))}.lv div{padding:3px 4px}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
 <h1>初押し・初戻し トレード記録</h1>
-<nav role="tablist">
-<button role="tab" data-tab="form" aria-selected="true">記録する</button>
-<button role="tab" data-tab="list" aria-selected="false">一覧</button>
-<button role="tab" data-tab="stats" aria-selected="false">集計</button>
-<button role="tab" data-tab="data" aria-selected="false">データ</button>
-</nav>
 </div></header>
 
 <main class="wrap">
@@ -100,7 +96,7 @@ dialog::backdrop{background:#0008}
 <div class="f"><span class="note" style="margin:0">種類</span>
 <div class="seg"><input type="radio" name="status" id="st-entry" value="entry" checked><label for="st-entry">エントリー</label><input type="radio" name="status" id="st-skip" value="skip"><label for="st-skip">見送り</label></div></div>
 <div class="f"><span class="note" style="margin:0">方向</span>
-<div class="seg"><input type="radio" class="long" name="dir" id="dir-long" value="long" checked><label for="dir-long">買い（ロング）</label><input type="radio" class="short" name="dir" id="dir-short" value="short"><label for="dir-short">売り（ショート）</label></div></div>
+<div class="seg"><input type="radio" class="long" name="dir" id="dir-long" value="long" checked><label for="dir-long">買い</label><input type="radio" class="short" name="dir" id="dir-short" value="short"><label for="dir-short">売り</label></div></div>
 <label class="f">エントリー日時<input type="datetime-local" id="dt" required></label>
 <label class="f">通貨ペア・銘柄<input id="pair" list="pairs" placeholder="USDJPY" required></label>
 </div>
@@ -114,7 +110,7 @@ dialog::backdrop{background:#0008}
 <p class="note" id="waveNote"></p>
 <div class="grid" style="margin-top:12px">
 <label class="f hidden" id="wnumBox">何波目か（継続）<select id="wnum"><option value="">選んでください</option><option value="5">5波</option><option value="7">7波</option><option value="9">9波以降</option><option value="?">数えにくい</option></select></label>
-<label class="f">時間足の組み合わせ（狙う波 × 入る足）<select id="tf"><option value="h4h1">4時間足の波 × 1時間足で入る</option><option value="d1h4">日足の波 × 4時間足で入る</option><option value="h1m15">1時間足の波 × 15分足で入る</option></select></label>
+<label class="f">時間足の組み合わせ（狙う波 × 入る足）<select id="tf"><option value="h4h1">4時間足 × 1時間足</option><option value="d1h4">日足 × 4時間足</option><option value="h1m15">1時間足 × 15分足</option></select></label>
 <label class="f">1時間足の合図<select id="signal" required>
 <option value="">選んでください</option>
 <option value="pattern">パターン完成の抜け（ダブルボトム・三尊・切り上げ等）</option>
@@ -133,9 +129,9 @@ dialog::backdrop{background:#0008}
 
 <div class="card">
 <h3>価格と目標</h3>
-<div class="grid">
+<div class="grid g3">
 <label class="f">エントリー価格<input type="number" step="any" id="entry" inputmode="decimal"></label>
-<label class="f" id="slLabel">損切り（LC）<input type="number" step="any" id="sl" inputmode="decimal"></label>
+<label class="f" id="slLabel">損切り<input type="number" step="any" id="sl" inputmode="decimal"></label>
 <label class="f">ロット（合計）<input type="number" step="any" id="lot" inputmode="decimal" placeholder="例：0.3"></label>
 </div>
 <div class="lv" id="levels"></div>
@@ -162,7 +158,7 @@ dialog::backdrop{background:#0008}
 <label class="f" style="margin-top:12px">メモ（どの波を狙ったか、反省点）<textarea id="memo"></textarea></label>
 </div>
 
-<div class="row">
+<div class="row save">
 <button type="submit" class="main" id="saveBtn">保存する</button>
 <button type="button" id="resetBtn">入力をクリア</button>
 <button type="button" id="delBtn" class="hidden">この記録を削除</button>
@@ -213,6 +209,12 @@ dialog::backdrop{background:#0008}
 </div>
 </section>
 </main>
+<nav role="tablist">
+<button role="tab" data-tab="form" aria-selected="true">記録する</button>
+<button role="tab" data-tab="list" aria-selected="false">一覧</button>
+<button role="tab" data-tab="stats" aria-selected="false">集計</button>
+<button role="tab" data-tab="data" aria-selected="false">データ</button>
+</nav>
 
 <dialog id="dlg"><p id="dlgMsg"></p><div class="row"><button class="main" id="dlgOk">OK</button><button id="dlgCancel">やめる</button></div></dialog>
 
@@ -285,7 +287,7 @@ function drawChecks(){
   const sh=SHAPE[val('etype')||''],tr0=s=>s.replace(/\{(.+?)\}/g,(_,k)=>f[k]);
   const tr=s=>tr0(s.replace('{形}',sh[0]).replace('{形説明}',sh[1]));
   $('checks').innerHTML=CHECKS.map(c=>`<label class="${c[3]?'bonus':''}"><input type="checkbox" id="${c[0]}"${keep[c[0]]?' checked':''}><span>${esc(tr(c[1]))}<small>${esc(tr(c[2]))}</small></span></label>`).join('');
-  $('slLabel').firstChild.textContent=d==='long'?'損切り（LC：切り上げた安値の下）':'損切り（LC：切り下げた高値の上）';
+  $('slLabel').firstChild.textContent=d==='long'?'損切り（安値の下）':'損切り（高値の上）';
 }
 function drawExits(){
   $('exits').innerHTML=PARTS.map((p,i)=>`<div class="exit"><span>1/3 → 1:${p}</span><select id="o${i}">${Object.entries(OUT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input type="number" step="any" id="x${i}" inputmode="decimal" placeholder="決済価格" aria-label="決済価格"><span class="r" id="r${i}">—</span></div>`).join('');
@@ -397,7 +399,7 @@ function renderData(){
 
 // タブ
 function show(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));['form','list','stats','data'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));try{localStorage.setItem('shohoshi_journal_tab',t)}catch(e){}}
-document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b)show(b.dataset.tab)};
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b){show(b.dataset.tab);scrollTo(0,0)}};
 function renderAll(){renderList();renderStats();renderData()}
 
 resetForm();renderAll();
