@@ -56,6 +56,10 @@ th,td{padding:5px 7px;border-bottom:1px solid var(--rule);text-align:start;white
 th{font-size:12px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink)}
 td.n,th.n{text-align:end}
 tbody tr.click{cursor:pointer}
+.ch a{display:inline-block;padding:1px 5px;margin-right:2px;border:1px solid var(--rule);font-size:12px;text-decoration:none;color:var(--ink);background:var(--bg)}
+.shot{display:block;margin-top:4px}
+.shot img{display:block;max-width:100%;max-height:180px;border:1px solid var(--rule);background:var(--bg)}
+.shot span{font-size:12px}
 tbody tr.click:hover{background:var(--bg)}
 .tag{display:inline-block;padding:0 4px;font-size:12px;border:1px solid var(--rule)}
 .tag.long{color:var(--long);border-color:var(--long)}.tag.short{color:var(--short);border-color:var(--short)}
@@ -137,9 +141,9 @@ dialog::backdrop{background:#0008}
 <div class="card">
 <h3>チャートとメモ</h3>
 <div class="grid">
-<label class="f">日足チャートのURL<input type="url" id="u1" placeholder="https://www.tradingview.com/x/…"></label>
-<label class="f">4時間足チャートのURL<input type="url" id="u4"></label>
-<label class="f">入る足（1時間足／15分足）のURL<input type="url" id="uh"></label>
+<div><label class="f">日足チャートのURL<input type="url" id="u1" placeholder="https://www.tradingview.com/x/…"></label><div class="shot" id="s-u1"></div></div>
+<div><label class="f">4時間足チャートのURL<input type="url" id="u4"></label><div class="shot" id="s-u4"></div></div>
+<div><label class="f">入る足（1時間足／15分足）のURL<input type="url" id="uh"></label><div class="shot" id="s-uh"></div></div>
 </div>
 <label class="f" style="margin-top:12px">メモ（どの波を狙ったか、反省点）<textarea id="memo"></textarea></label>
 </div>
@@ -160,7 +164,7 @@ dialog::backdrop{background:#0008}
 <select id="fltStatus" aria-label="種類で絞り込み" style="width:auto"><option value="">すべて</option><option value="entry">エントリー</option><option value="skip">見送り</option></select>
 <span class="note" id="listCount" style="margin:0"></span>
 </div>
-<div class="scroll"><table><thead><tr><th>日時</th><th>銘柄</th><th>方向</th><th>形</th><th>合図</th><th class="n">条件</th><th class="n">R</th><th>種類</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>日時</th><th>銘柄</th><th>方向</th><th>形</th><th>合図</th><th class="n">条件</th><th class="n">R</th><th>チャート</th><th>種類</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="note">行を押すと編集できます。</p>
 </section>
 
@@ -306,12 +310,12 @@ function fillForm(r){
   drawChecks();CHECKS.forEach(c=>$(c[0]).checked=!!r.checks?.[c[0]]);
   PARTS.forEach((p,i)=>{$('o'+i).value=r.exits?.[i]?.o||'open';const x=r.exits?.[i];$('x'+i).value=x?.o==='px'?(partR('px',x,0,r)?.toFixed(2)??''):''});
   $('moveBe').checked=!!r.moveBe;$('pnl').value=r.pnl??'';$('u1').value=r.urls?.d1||'';$('u4').value=r.urls?.h4||'';$('uh').value=r.urls?.h1||'';$('memo').value=r.memo||'';
-  syncStatus();calc();
+  syncStatus();calc();drawShots();
 }
-function resetForm(){editing=null;$('f').reset();$('dt').value=localNow();drawForms();drawChecks();drawExits();syncStatus();calc();$('formTitle').textContent='新しい記録';$('delBtn').classList.add('hidden');$('saveBtn').textContent='保存する'}
+function resetForm(){editing=null;$('f').reset();$('dt').value=localNow();drawForms();drawChecks();drawExits();syncStatus();calc();drawShots();$('formTitle').textContent='新しい記録';$('delBtn').classList.add('hidden');$('saveBtn').textContent='保存する'}
 function syncStatus(){$('skipBox').classList.toggle('hidden',val('status')!=='skip')}
 
-$('f').addEventListener('input',e=>{if(e.target.name==='dir'){drawForms();drawChecks()}if(e.target.name==='etype'){syncForm();drawChecks()}if(e.target.id==='tf')drawChecks();if(e.target.name==='status')syncStatus();calc()});
+$('f').addEventListener('input',e=>{if(e.target.name==='dir'){drawForms();drawChecks()}if(e.target.name==='etype'){syncForm();drawChecks()}if(e.target.id==='tf')drawChecks();if(e.target.name==='status')syncStatus();if(/^u[14h]$/.test(e.target.id))drawShots();calc()});
 $('f').addEventListener('change',calc);
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();const r=readForm();
@@ -326,6 +330,15 @@ $('f').addEventListener('submit',async e=>{
 $('resetBtn').onclick=resetForm;
 $('delBtn').onclick=async()=>{if(!editing||!(await ask('この記録を削除しますか？')))return;const i=DB.findIndex(x=>x.id===editing);DB[i]={...DB[i],deleted:true,updatedAt:new Date().toISOString()};persist();toast('削除しました');resetForm();renderAll();show('list')};
 
+// チャート（TradingView スナップショット）
+const URLF=[['u1','d1','日'],['u4','h4','4H'],['uh','h1','入']];
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+function shotImg(u){const m=/tradingview\.com\/x\/([A-Za-z0-9]+)/.exec(u||'');return m?`https://s3.tradingview.com/snapshots/${m[1][0].toLowerCase()}/${m[1]}.png`:''}
+function chLinks(r){return URLF.map(([,k,lab])=>{const u=safeUrl(r.urls?.[k]);return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${lab}</a>`:''}).join('')}
+function drawShots(){URLF.forEach(([id])=>{const u=safeUrl($(id).value.trim()),box=$('s-'+id);if(!u){box.innerHTML='';return}const img=shotImg(u);
+  box.innerHTML=`<a href="${esc(u)}" target="_blank" rel="noopener">${img?`<img src="${esc(img)}" alt="チャートの画像" loading="lazy">`:''}<span>チャートを開く ↗</span></a>`;
+  const im=box.querySelector('img');if(im)im.onerror=()=>im.remove()})}
+
 // 一覧
 function fmtDt(s){return s?s.replace('T',' ').replace(/-/g,'/'):''}
 const fR=r=>r==null?'—':(r>0?'+':'')+r.toFixed(2);
@@ -333,9 +346,9 @@ function renderList(){
   const fw=$('fltWave').value,fs=$('fltStatus').value;
   const rs=live().filter(r=>(!fw||r.wave===fw)&&(!fs||r.status===fs)).sort((a,b)=>(b.dt||'').localeCompare(a.dt||''));
   $('listCount').textContent=`${rs.length}件`;
-  $('rows').innerHTML=rs.map(r=>{const R=recR(r),ok=CHECKS.filter(c=>!c[3]&&r.checks?.[c[0]]).length;return `<tr class="click" data-id="${esc(r.id)}"><td>${esc(fmtDt(r.dt))}</td><td>${esc(r.pair)}</td><td><span class="tag ${r.dir}">${r.dir==='long'?'買い':'売り'}</span></td><td>${esc(wn(r.wave,r.dir))}${r.wave==='keizoku'&&r.wnum?` <small>${esc(WNUM[r.wnum]||'')}</small>`:''}${r.tf==='m15'?` <small>${esc(TF[r.tf]||'')}</small>`:''}</td><td>${esc(SIG[r.signal]||'')}</td><td class="n">${ok}/5${r.checks?.c6?' ＋':''}</td><td class="n ${R>0?'pos':R<0?'neg':''}">${fR(R)}</td><td>${r.status==='skip'?'見送り':'エントリー'}</td></tr>`}).join('')||'<tr><td colspan="8">まだ記録がありません</td></tr>';
+  $('rows').innerHTML=rs.map(r=>{const R=recR(r),ok=CHECKS.filter(c=>!c[3]&&r.checks?.[c[0]]).length;return `<tr class="click" data-id="${esc(r.id)}"><td>${esc(fmtDt(r.dt))}</td><td>${esc(r.pair)}</td><td><span class="tag ${r.dir}">${r.dir==='long'?'買い':'売り'}</span></td><td>${esc(wn(r.wave,r.dir))}${r.wave==='keizoku'&&r.wnum?` <small>${esc(WNUM[r.wnum]||'')}</small>`:''}${r.tf==='m15'?` <small>${esc(TF[r.tf]||'')}</small>`:''}</td><td>${esc(SIG[r.signal]||'')}</td><td class="n">${ok}/5${r.checks?.c6?' ＋':''}</td><td class="n ${R>0?'pos':R<0?'neg':''}">${fR(R)}</td><td class="ch">${chLinks(r)}</td><td>${r.status==='skip'?'見送り':'エントリー'}</td></tr>`}).join('')||'<tr><td colspan="9">まだ記録がありません</td></tr>';
 }
-$('rows').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const r=DB.find(x=>x.id===tr.dataset.id);editing=r.id;fillForm(r);$('formTitle').textContent='記録を編集';$('delBtn').classList.remove('hidden');$('saveBtn').textContent='更新する';show('form');scrollTo(0,0)};
+$('rows').onclick=e=>{if(e.target.closest('a'))return;const tr=e.target.closest('tr[data-id]');if(!tr)return;const r=DB.find(x=>x.id===tr.dataset.id);editing=r.id;fillForm(r);$('formTitle').textContent='記録を編集';$('delBtn').classList.remove('hidden');$('saveBtn').textContent='更新する';show('form');scrollTo(0,0)};
 $('fltWave').onchange=$('fltStatus').onchange=renderList;
 
 // 集計
