@@ -182,9 +182,15 @@ dialog::backdrop{background:#0008}
 <!-- データ -->
 <section id="tab-data" class="hidden">
 <h2>データ</h2>
+<div class="card" id="syncCard">
+<h3>同期（PCとスマホで同じ記録を見る）</h3>
+<p class="note" id="syncStatus" style="margin:0 0 8px">同期を準備しています…</p>
+<div class="row"><button class="main" id="syncIn">Googleでログイン</button><button id="syncOut" class="hidden">ログアウト</button></div>
+<p class="note">ログインすると、この端末の記録とクラウドの記録を合わせます（同じ記録は新しい方が残り、消えることはありません）。記録はあなたのGoogleアカウントにひも付き、ほかの人は読めません。</p>
+</div>
 <div class="card">
 <h3>バックアップ</h3>
-<p>記録はこのブラウザの中だけに保存されています。ブラウザのデータ削除や端末の変更で消えるので、定期的に書き出してください。</p>
+<p>記録はこの端末のブラウザの中に保存されています。ブラウザのデータ削除や端末の変更で消えることがあるので、定期的に書き出してください（同期していても、バックアップとして書き出しておくと安心です）。</p>
 <div class="row"><button class="main" id="expJson">JSONで書き出す</button><button id="expCsv">CSVで書き出す（Excel用）</button></div>
 <p class="note" id="lastExp"></p>
 </div>
@@ -250,7 +256,7 @@ let DB=[];
 try{DB=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){DB=[]}
 function migrate(r){if(r&&TFOLD[r.tf])r.tf=TFOLD[r.tf];if(r&&r.wave&&OLD[r.wave]){const [w,tf,n]=OLD[r.wave];r.oldWave=r.wave;r.wave=w;r.tf=r.tf||tf;if(n)r.wnum=r.wnum||n}else if(r&&r.wave==='other'){r.oldWave='other';r.wave=''}return r}
 DB=DB.map(migrate);
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('保存できませんでした（容量不足の可能性）')}};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('保存できませんでした（容量不足の可能性）')}if(window.JRN&&JRN.saved)JRN.saved()};
 const live=()=>DB.filter(r=>!r.deleted);
 let editing=null;
 
@@ -402,9 +408,51 @@ function show(t){document.querySelectorAll('nav button').forEach(b=>b.setAttribu
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button[data-tab]');if(b){show(b.dataset.tab);scrollTo(0,0)}};
 function renderAll(){renderList();renderStats();renderData()}
 
+// 同期（Firebase）用の入口。同期コードは下の module スクリプトにある
+window.JRN={all:()=>DB,saved:null,toast,
+  merge(rs){let n=0;for(const r0 of rs){const r=migrate(r0);if(!r?.id)continue;const i=DB.findIndex(x=>x.id===r.id);if(i<0){DB.push(r);n++}else if((r.updatedAt||'')>(DB[i].updatedAt||'')){DB[i]=r;n++}}if(n){persist();renderAll()}return n}};
 resetForm();renderAll();
 try{const t=localStorage.getItem('shohoshi_journal_tab');if(t&&t!=='form')show(t)}catch(e){}
 }
+</script>
+<script type="module">
+// ▼ Firebase コンソールの「ウェブアプリ」の設定をここに貼る（このキーは公開されても問題ありません。守っているのはFirestoreのルールです）
+const FIREBASE_CONFIG={apiKey:'',authDomain:'',projectId:'',storageBucket:'',messagingSenderId:'',appId:''};
+// ▲
+const $=id=>document.getElementById(id),st=t=>{$('syncStatus').textContent=t};
+const V='11.0.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
+(async()=>{
+  if(!FIREBASE_CONFIG.apiKey){st('同期は未設定です。いまは、この端末の中だけに保存されます。');$('syncIn').classList.add('hidden');return}
+  let A,Au,F;
+  try{[A,Au,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')])}
+  catch(e){st('同期の部品を読み込めませんでした（オフラインかもしれません）。記録はこの端末に保存されます。');$('syncIn').classList.add('hidden');return}
+  const app=A.initializeApp(FIREBASE_CONFIG),auth=Au.getAuth(app),db=F.getFirestore(app),J=window.JRN;
+  let uid=null,unsub=null,ready=false;const remote=new Map();
+  const hhmm=()=>new Date().toTimeString().slice(0,5);
+  function push(){
+    if(!uid||!ready)return;
+    for(const r of J.all()){
+      if(remote.get(r.id)===r.updatedAt)continue;
+      remote.set(r.id,r.updatedAt);
+      F.setDoc(F.doc(db,'users',uid,'records',r.id),JSON.parse(JSON.stringify(r))).catch(e=>{remote.delete(r.id);st('クラウドへ送れませんでした（'+(e.code||e.message)+'）。あとで自動でやり直します。')});
+    }
+  }
+  J.saved=push;
+  window.addEventListener('online',push);
+  Au.onAuthStateChanged(auth,u=>{
+    unsub&&unsub();unsub=null;ready=false;remote.clear();
+    $('syncIn').classList.toggle('hidden',!!u);$('syncOut').classList.toggle('hidden',!u);
+    if(!u){uid=null;st('ログインしていません。いまは、この端末の中だけに保存されます。');return}
+    uid=u.uid;st((u.email||'ログイン中')+' で同期しています…');
+    unsub=F.onSnapshot(F.collection(db,'users',uid,'records'),snap=>{
+      const rs=[];snap.forEach(d=>{const r=d.data();r.id=r.id||d.id;remote.set(r.id,r.updatedAt);rs.push(r)});
+      const n=J.merge(rs);ready=true;push();
+      st((u.email||'')+' で同期済み（'+hhmm()+'）');if(n)J.toast('クラウドから '+n+' 件を反映しました');
+    },e=>st('同期できません（'+(e.code||e.message)+'）。Firestoreのルール設定を確認してください。'));
+  });
+  $('syncIn').onclick=async()=>{try{await Au.signInWithPopup(auth,new Au.GoogleAuthProvider())}catch(e){st('ログインできませんでした（'+(e.code||e.message)+'）')}};
+  $('syncOut').onclick=()=>Au.signOut(auth);
+})();
 </script>
 </body>
 </html>

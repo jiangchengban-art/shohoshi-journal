@@ -22,3 +22,11 @@ https://jiangchengban-art.github.io/shohoshi-journal/ を開きます（スマ�
 - 損切り：切り上げた安値の下（売りは切り下げた高値の上）
 - 利確：1:2・1:3・1:4 で 1/3 ずつ。1:2 までに強い壁があれば入らない
 - 強い根拠（加点）：グランビルの中のグランビル
+
+## 同期（Firebase）
+
+PC とスマホで同じ記録を見るため、Google ログイン＋ Firestore に同期できます。設定は `index.html` 内の `FIREBASE_CONFIG`（公開されても問題ないキー）と、`firestore.rules`（自分の記録は本人だけが読み書きできるルール）です。
+
+- 記録は今までどおりまず端末（localStorage）に保存され、ログイン中はクラウドとも合わせます。ネットがなくても入力できます。
+- 同じ記録は更新日時の新しい方が残り、合わせても記録は消えません。
+- 記録の中身は GitHub には置きません（Firestore の `users/{uid}/records/{id}`）。
