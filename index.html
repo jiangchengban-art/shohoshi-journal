@@ -97,10 +97,10 @@ dialog::backdrop{background:#0008}
 <div class="seg"><input type="radio" name="status" id="st-entry" value="entry" checked><label for="st-entry">エントリー</label><input type="radio" name="status" id="st-skip" value="skip"><label for="st-skip">見送り</label></div></div>
 <div class="f"><span class="note" style="margin:0">方向</span>
 <div class="seg"><input type="radio" class="long" name="dir" id="dir-long" value="long" checked><label for="dir-long">買い</label><input type="radio" class="short" name="dir" id="dir-short" value="short"><label for="dir-short">売り</label></div></div>
+<label class="f">通貨ペア・銘柄<select id="pair" required><option value="">選んでください</option><optgroup label="FX（USD・EUR・GBP）"><option value="USDJPY">USDJPY（米ドル／日本円）</option><option value="EURJPY">EURJPY（ユーロ／日本円）</option><option value="GBPJPY">GBPJPY（ポンド／日本円）</option><option value="EURUSD">EURUSD（ユーロ／米ドル）</option><option value="GBPUSD">GBPUSD（ポンド／米ドル）</option></optgroup><optgroup label="FX（AUD・NZD）"><option value="AUDUSD">AUDUSD（豪ドル／米ドル）</option><option value="AUDJPY">AUDJPY（豪ドル／日本円）</option><option value="NZDUSD">NZDUSD（NZドル／米ドル）</option><option value="NZDJPY">NZDJPY（NZドル／日本円）</option></optgroup><optgroup label="FX（CHF・CAD・クロス）"><option value="USDCHF">USDCHF（米ドル／スイスフラン）</option><option value="CHFJPY">CHFJPY（スイスフラン／日本円）</option><option value="USDCAD">USDCAD（米ドル／加ドル）</option><option value="CADJPY">CADJPY（加ドル／日本円）</option><option value="EURGBP">EURGBP（ユーロ／ポンド）</option><option value="EURAUD">EURAUD（ユーロ／豪ドル）</option><option value="GBPAUD">GBPAUD（ポンド／豪ドル）</option></optgroup><optgroup label="商品"><option value="GOLD">GOLD（金）</option><option value="SILVER">SILVER（銀）</option><option value="WTICOUSD">WTICOUSD（原油（WTI））</option></optgroup><optgroup label="株価指数"><option value="SPX500">SPX500（S&P500）</option><option value="NAS100">NAS100（ナスダック100）</option><option value="US30">US30（ダウ）</option><option value="JP225">JP225（日経225）</option><option value="UK100">UK100（FTSE100）</option><option value="DAX40">DAX40（DAX40）</option></optgroup><optgroup label="仮想通貨"><option value="BTCUSDT">BTCUSDT（ビットコイン）</option><option value="ETHUSDT">ETHUSDT（イーサリアム）</option></optgroup></select></label>
 <label class="f">エントリー日時<input type="datetime-local" id="dt" required></label>
-<label class="f">通貨ペア・銘柄<input id="pair" list="pairs" placeholder="USDJPY" required></label>
+<label class="f" id="dtxBox">エグジット日時（全部決済した日時）<input type="datetime-local" id="dtx"></label>
 </div>
-<datalist id="pairs"><option>USDJPY</option><option>EURUSD</option><option>GBPUSD</option><option>GBPJPY</option><option>EURJPY</option><option>AUDUSD</option><option>AUDJPY</option><option>USDCAD</option><option>USDCHF</option><option>XAUUSD</option><option>BTCUSD</option><option>NAS100</option><option>US500</option><option>JP225</option></datalist>
 <label class="f hidden" id="skipBox" style="margin-top:12px">見送った理由<input id="skipReason" placeholder="例：1:2までに4時間足の高値がある"></label>
 </div>
 
@@ -298,27 +298,30 @@ function calc(){
 function recR(r){let t=0;for(let i=0;i<3;i++){const x=partR(r.exits?.[i]?.o,r.exits?.[i],PARTS[i],r);if(x==null)return null;t+=x/3}return t}
 
 function readForm(){
-  return {dir:val('dir'),status:val('status'),dt:$('dt').value,pair:$('pair').value.trim().toUpperCase(),skipReason:$('skipReason').value.trim(),
+  return {dir:val('dir'),status:val('status'),dt:$('dt').value,dtx:val('status')==='skip'?'':$('dtx').value,pair:$('pair').value,skipReason:$('skipReason').value.trim(),
     wave:val('etype')||'',wnum:val('etype')==='keizoku'?$('wnum').value:'',tf:$('tf').value,signal:$('signal').value,checks:Object.fromEntries(CHECKS.map(c=>[c[0],$(c[0]).checked])),
     exits:PARTS.map((p,i)=>({o:$('o'+i).value,r:num('x'+i)})),
     moveBe:$('moveBe').checked,pnl:num('pnl'),urls:{d1:$('u1').value.trim(),h4:$('u4').value.trim(),h1:$('uh').value.trim()},memo:$('memo').value};
 }
 function fillForm(r){
   $(r.dir==='short'?'dir-short':'dir-long').checked=true;$(r.status==='skip'?'st-skip':'st-entry').checked=true;
-  $('dt').value=r.dt||'';$('pair').value=r.pair||'';$('skipReason').value=r.skipReason||'';$('signal').value=r.signal||'';
+  $('dt').value=r.dt||'';$('dtx').value=r.dtx||'';setPair(r.pair||'');$('skipReason').value=r.skipReason||'';$('signal').value=r.signal||'';
   drawForms();if(r.wave&&$('et-'+r.wave))$('et-'+r.wave).checked=true;$('wnum').value=r.wnum||'';$('tf').value=TF[r.tf]?r.tf:'h1';syncForm();
   drawChecks();CHECKS.forEach(c=>$(c[0]).checked=!!r.checks?.[c[0]]);
   PARTS.forEach((p,i)=>{$('o'+i).value=r.exits?.[i]?.o||'open';const x=r.exits?.[i];$('x'+i).value=x?.o==='px'?(partR('px',x,0,r)?.toFixed(2)??''):''});
   $('moveBe').checked=!!r.moveBe;$('pnl').value=r.pnl??'';$('u1').value=r.urls?.d1||'';$('u4').value=r.urls?.h4||'';$('uh').value=r.urls?.h1||'';$('memo').value=r.memo||'';
   syncStatus();calc();drawShots();
 }
-function resetForm(){editing=null;$('f').reset();$('dt').value=localNow();drawForms();drawChecks();drawExits();syncStatus();calc();drawShots();$('formTitle').textContent='新しい記録';$('delBtn').classList.add('hidden');$('saveBtn').textContent='保存する'}
-function syncStatus(){$('skipBox').classList.toggle('hidden',val('status')!=='skip')}
+function resetForm(){editing=null;$('f').reset();setPair('');$('dt').value=localNow();drawForms();drawChecks();drawExits();syncStatus();calc();drawShots();$('formTitle').textContent='新しい記録';$('delBtn').classList.add('hidden');$('saveBtn').textContent='保存する'}
+function syncStatus(){const sk=val('status')==='skip';$('skipBox').classList.toggle('hidden',!sk);$('dtxBox').classList.toggle('hidden',sk)}
+// 一覧にない古い銘柄も選べるように追加する
+function setPair(v){const p=$('pair');p.querySelectorAll('option[data-extra]').forEach(o=>o.remove());if(v&&![...p.options].some(o=>o.value===v)){const o=new Option(v+'（以前の記録）',v);o.dataset.extra=1;p.add(o)}p.value=v}
 
 $('f').addEventListener('input',e=>{if(e.target.name==='dir'){drawForms();drawChecks()}if(e.target.name==='etype'){syncForm();drawChecks()}if(e.target.id==='tf')drawChecks();if(e.target.name==='status')syncStatus();if(/^u[14h]$/.test(e.target.id))drawShots();calc()});
 $('f').addEventListener('change',calc);
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();const r=readForm();
+  if(r.dtx&&r.dt&&r.dtx<r.dt){toast('エグジット日時がエントリー日時より前になっています');$('dtx').focus();return}
   if(!r.wave){toast('エントリーの形を選んでください');$('etypeSeg').scrollIntoView({block:'center'});return}
   const miss=CHECKS.filter(c=>!c[3]&&!r.checks[c[0]]).length;
   if(r.status==='entry'&&miss&&!(await ask(`入る条件のうち ${miss} つにチェックがありません。このまま保存しますか？`)))return;
@@ -373,9 +376,9 @@ const stamp=()=>localNow().replace(/[-:T]/g,'').slice(0,12);
 function markExp(){try{localStorage.setItem(EXP,new Date().toISOString())}catch(e){}renderData()}
 $('expJson').onclick=()=>{dl(`shohoshi-journal-${stamp()}.json`,JSON.stringify({app:'shohoshi-journal',v:1,exportedAt:new Date().toISOString(),records:DB},null,1),'application/json');markExp()};
 $('expCsv').onclick=()=>{
-  const H=['日時','銘柄','種類','方向','形','何波目','入る足','合図','日足','上位足の形','入る合図','損切り位置','1:2までに壁なし','加点','1:2分','1:3分','1:4分','合計R','建値移動','損益円','見送り理由','メモ','日足URL','4時間足URL','入る足URL'];
+  const H=['エントリー日時','エグジット日時','銘柄','種類','方向','形','何波目','入る足','合図','日足','上位足の形','入る合図','損切り位置','1:2までに壁なし','加点','1:2分','1:3分','1:4分','合計R','建値移動','損益円','見送り理由','メモ','日足URL','4時間足URL','入る足URL'];
   const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const L=live().map(r=>[fmtDt(r.dt),r.pair,r.status==='skip'?'見送り':'エントリー',r.dir==='long'?'買い':'売り',wn(r.wave,r.dir),r.wave==='keizoku'?WNUM[r.wnum]||'':'',TF[r.tf||'h1'],SIG[r.signal]||'',...CHECKS.map(c=>r.checks?.[c[0]]?'○':''),...[0,1,2].map(i=>{const x=r.exits?.[i];return x?.o==='px'?(partR('px',x,0,r)?.toFixed(2)??''):OUT[x?.o]||''}),recR(r)?.toFixed(2)??'',r.moveBe?'○':'',r.pnl,r.skipReason,r.memo,r.urls?.d1,r.urls?.h4,r.urls?.h1]);
+  const L=live().map(r=>[fmtDt(r.dt),fmtDt(r.dtx),r.pair,r.status==='skip'?'見送り':'エントリー',r.dir==='long'?'買い':'売り',wn(r.wave,r.dir),r.wave==='keizoku'?WNUM[r.wnum]||'':'',TF[r.tf||'h1'],SIG[r.signal]||'',...CHECKS.map(c=>r.checks?.[c[0]]?'○':''),...[0,1,2].map(i=>{const x=r.exits?.[i];return x?.o==='px'?(partR('px',x,0,r)?.toFixed(2)??''):OUT[x?.o]||''}),recR(r)?.toFixed(2)??'',r.moveBe?'○':'',r.pnl,r.skipReason,r.memo,r.urls?.d1,r.urls?.h4,r.urls?.h1]);
   dl(`shohoshi-journal-${stamp()}.csv`,'﻿'+[H,...L].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');markExp();
 };
 $('impFile').onchange=async e=>{
