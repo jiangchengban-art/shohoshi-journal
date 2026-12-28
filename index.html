@@ -57,6 +57,18 @@ th{font-size:12px;color:var(--mute);font-weight:600;border-bottom:2px solid var(
 td.n,th.n{text-align:end}
 tbody tr.click{cursor:pointer}
 .ch a{display:inline-block;padding:1px 5px;margin-right:2px;border:1px solid var(--rule);font-size:12px;text-decoration:none;color:var(--ink);background:var(--bg)}
+.calhead{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.calhead b{font-size:16px;min-width:6.5em;text-align:center;font-variant-numeric:tabular-nums}
+.calhead button{min-width:40px}
+.calsum{font-size:13px;margin:0 0 6px;font-variant-numeric:tabular-nums}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:10px}
+.cal .wd{text-align:center;font-size:11px;color:var(--mute)}
+.cal button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:58px;min-width:0;padding:3px 4px;border:1px solid var(--rule);background:var(--panel);font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;overflow:hidden}
+.cal button:disabled{background:transparent;color:var(--mute);cursor:default;opacity:.75}
+.cal button.today .d{background:var(--acc);color:#fff;padding:0 4px;border-radius:2px}
+.cal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-2px}
+.cal .r{font-size:12px;font-weight:700;white-space:nowrap}
+.cal .c{color:var(--mute);white-space:nowrap}
 .shot{display:block;margin-top:4px}
 .shot img{display:block;max-width:100%;max-height:180px;border:1px solid var(--rule);background:var(--bg)}
 .shot span{font-size:12px}
@@ -159,13 +171,20 @@ dialog::backdrop{background:#0008}
 <!-- 一覧 -->
 <section id="tab-list" class="hidden">
 <h2>一覧</h2>
-<div class="row" style="margin-bottom:12px">
+<div class="row" style="margin-bottom:8px">
+<div class="seg"><input type="radio" name="lview" id="lv-table" value="table" checked><label for="lv-table">表</label><input type="radio" name="lview" id="lv-cal" value="cal"><label for="lv-cal">カレンダー</label></div>
 <select id="fltWave" aria-label="型で絞り込み" style="width:auto"></select>
 <select id="fltStatus" aria-label="種類で絞り込み" style="width:auto"><option value="">すべて</option><option value="entry">エントリー</option><option value="skip">見送り</option></select>
 <span class="note" id="listCount" style="margin:0"></span>
 </div>
+<div id="calBox" class="hidden">
+<div class="calhead"><button type="button" id="calPrev" aria-label="前の月">‹</button><b id="calTitle"></b><button type="button" id="calNext" aria-label="次の月">›</button><button type="button" id="calNow">今月</button></div>
+<p class="calsum" id="calSum"></p>
+<div class="cal" id="cal"></div>
+<h3 id="calPick"></h3>
+</div>
 <div class="scroll"><table><thead><tr><th>日時</th><th>銘柄</th><th>方向</th><th>形</th><th>合図</th><th class="n">条件</th><th class="n">R</th><th>チャート</th><th>種類</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">行を押すと編集できます。</p>
+<p class="note">行を押すと編集できます。カレンダーはエントリー日時の日に表示し、日付を押すとその日の記録だけになります。</p>
 </section>
 
 <!-- 集計 -->
@@ -351,11 +370,38 @@ function drawShots(){URLF.forEach(([id])=>{const u=safeUrl($(id).value.trim()),b
 // 一覧
 function fmtDt(s){return s?s.replace('T',' ').replace(/-/g,'/'):''}
 const fR=r=>r==null?'—':(r>0?'+':'')+r.toFixed(2);
+// カレンダー（エントリー日時の日付で並べる。Rの合計はエントリーのみ、見送りは件数だけ）
+let calYm=localNow().slice(0,7),calDay='';
+function sumR(rs){const v=rs.filter(r=>r.status!=='skip').map(recR).filter(x=>x!=null);return {n:v.length,win:v.filter(x=>x>0).length,sum:v.length?v.reduce((a,b)=>a+b,0):null}}
+const cR=v=>v>0?'pos':v<0?'neg':'';
+function renderCal(rs){
+  const [y,m]=calYm.split('-').map(Number),days=new Date(y,m,0).getDate(),lead=new Date(y,m-1,1).getDay(),today=localNow().slice(0,10);
+  const by={};rs.forEach(r=>{const k=(r.dt||'').slice(0,10);(by[k]=by[k]||[]).push(r)});
+  const mon=rs.filter(r=>(r.dt||'').startsWith(calYm)),en=mon.filter(r=>r.status!=='skip'),a=sumR(mon);
+  $('calTitle').textContent=`${y}年${m}月`;
+  $('calSum').innerHTML=`エントリー ${en.length}件・見送り ${mon.length-en.length}件・合計 <b class="${cR(a.sum)}">${fR(a.sum)}${a.sum==null?'':'R'}</b>・勝率 ${a.n?Math.round(a.win/a.n*100)+'%':'—'}`;
+  let h=['日','月','火','水','木','金','土'].map(w=>`<span class="wd">${w}</span>`).join('')+'<span></span>'.repeat(lead);
+  for(let i=1;i<=days;i++){
+    const k=`${calYm}-${String(i).padStart(2,'0')}`,d=by[k]||[],e=d.filter(r=>r.status!=='skip'),sk=d.length-e.length,t=sumR(d),open=e.length-t.n;
+    h+=`<button type="button" data-day="${k}" class="${k===today?'today':''}" aria-pressed="${k===calDay}"${d.length?'':' disabled'}><span class="d">${i}</span>${t.sum!=null?`<span class="r ${cR(t.sum)}">${fR(t.sum)}</span>`:''}${e.length?`<span class="c">${e.length}件${open?'・未':''}</span>`:''}${sk?`<span class="c">見送${sk}</span>`:''}</button>`;
+  }
+  $('cal').innerHTML=h;
+  $('calPick').textContent=calDay?`${Number(calDay.slice(5,7))}月${Number(calDay.slice(8))}日の記録`:`${m}月の記録`;
+}
+function moveCal(n){const [y,m]=calYm.split('-').map(Number),d=new Date(y,m-1+n,1);calYm=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;calDay='';renderList()}
+$('calPrev').onclick=()=>moveCal(-1);$('calNext').onclick=()=>moveCal(1);
+$('calNow').onclick=()=>{calYm=localNow().slice(0,7);calDay='';renderList()};
+$('cal').onclick=e=>{const b=e.target.closest('button[data-day]');if(!b)return;calDay=calDay===b.dataset.day?'':b.dataset.day;renderList()};
+document.querySelectorAll('input[name=lview]').forEach(x=>x.onchange=()=>{try{localStorage.setItem('shohoshi_journal_lview',val('lview'))}catch(e){}renderList()});
+try{if(localStorage.getItem('shohoshi_journal_lview')==='cal')$('lv-cal').checked=true}catch(e){}
+
 function renderList(){
   const fw=$('fltWave').value,fs=$('fltStatus').value;
-  const rs=live().filter(r=>(!fw||r.wave===fw)&&(!fs||r.status===fs)).sort((a,b)=>(b.dt||'').localeCompare(a.dt||''));
+  let rs=live().filter(r=>(!fw||r.wave===fw)&&(!fs||r.status===fs)).sort((a,b)=>(b.dt||'').localeCompare(a.dt||''));
+  const cal=val('lview')==='cal';$('calBox').classList.toggle('hidden',!cal);
+  if(cal){if(calDay&&!rs.some(r=>(r.dt||'').startsWith(calDay)))calDay='';renderCal(rs);rs=rs.filter(r=>(r.dt||'').startsWith(calDay||calYm))}
   $('listCount').textContent=`${rs.length}件`;
-  $('rows').innerHTML=rs.map(r=>{const R=recR(r),ok=CHECKS.filter(c=>!c[3]&&r.checks?.[c[0]]).length;return `<tr class="click" data-id="${esc(r.id)}"><td>${esc(fmtDt(r.dt))}</td><td>${esc(r.pair)}</td><td><span class="tag ${r.dir}">${r.dir==='long'?'買い':'売り'}</span></td><td>${esc(wn(r.wave,r.dir))}${r.wave==='keizoku'&&r.wnum?` <small>${esc(WNUM[r.wnum]||'')}</small>`:''}${r.tf==='m15'?` <small>${esc(TF[r.tf]||'')}</small>`:''}</td><td>${esc(SIG[r.signal]||'')}</td><td class="n">${ok}/5${r.checks?.c6?' ＋':''}</td><td class="n ${R>0?'pos':R<0?'neg':''}">${fR(R)}</td><td class="ch">${chLinks(r)}</td><td>${r.status==='skip'?'見送り':'エントリー'}</td></tr>`}).join('')||'<tr><td colspan="9">まだ記録がありません</td></tr>';
+  $('rows').innerHTML=rs.map(r=>{const R=recR(r),ok=CHECKS.filter(c=>!c[3]&&r.checks?.[c[0]]).length;return `<tr class="click" data-id="${esc(r.id)}"><td>${esc(fmtDt(r.dt))}</td><td>${esc(r.pair)}</td><td><span class="tag ${r.dir}">${r.dir==='long'?'買い':'売り'}</span></td><td>${esc(wn(r.wave,r.dir))}${r.wave==='keizoku'&&r.wnum?` <small>${esc(WNUM[r.wnum]||'')}</small>`:''}${r.tf==='m15'?` <small>${esc(TF[r.tf]||'')}</small>`:''}</td><td>${esc(SIG[r.signal]||'')}</td><td class="n">${ok}/5${r.checks?.c6?' ＋':''}</td><td class="n ${R>0?'pos':R<0?'neg':''}">${fR(R)}</td><td class="ch">${chLinks(r)}</td><td>${r.status==='skip'?'見送り':'エントリー'}</td></tr>`}).join('')||'<tr><td colspan="9">'+(cal?'この月の記録はありません':'まだ記録がありません')+'</td></tr>';
 }
 $('rows').onclick=e=>{if(e.target.closest('a'))return;const tr=e.target.closest('tr[data-id]');if(!tr)return;const r=DB.find(x=>x.id===tr.dataset.id);editing=r.id;fillForm(r);$('formTitle').textContent='記録を編集';$('delBtn').classList.remove('hidden');$('saveBtn').textContent='更新する';show('form');scrollTo(0,0)};
 $('fltWave').onchange=$('fltStatus').onchange=renderList;
