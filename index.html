@@ -63,12 +63,13 @@ tbody tr.click{cursor:pointer}
 .calsum{font-size:13px;margin:0 0 6px;font-variant-numeric:tabular-nums}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:10px}
 .cal .wd{text-align:center;font-size:11px;color:var(--mute)}
-.cal button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:58px;min-width:0;padding:3px 4px;border:1px solid var(--rule);background:var(--panel);font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;overflow:hidden}
+.cal button{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:1px;min-height:58px;min-width:0;padding:3px 2px;border:1px solid var(--rule);background:var(--panel);font-size:11px;line-height:1.3;font-variant-numeric:tabular-nums;overflow:hidden}
 .cal button:disabled{background:transparent;color:var(--mute);cursor:default;opacity:.75}
 .cal button.today .d{background:var(--acc);color:#fff;padding:0 4px;border-radius:2px}
 .cal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:-2px}
 .cal .r{font-size:12px;font-weight:700;white-space:nowrap}
-.cal .c{color:var(--mute);white-space:nowrap}
+.cal .p{align-self:stretch;text-align:start;font-size:10px;line-height:1.25;overflow-wrap:anywhere}
+.cal .p.skip{color:var(--mute);border:1px dashed var(--mute);padding:0 1px}
 .shot{display:block;margin-top:4px}
 .shot img{display:block;max-width:100%;max-height:180px;border:1px solid var(--rule);background:var(--bg)}
 .shot span{font-size:12px}
@@ -184,7 +185,7 @@ dialog::backdrop{background:#0008}
 <h3 id="calPick"></h3>
 </div>
 <div class="scroll"><table><thead><tr><th>日時</th><th>銘柄</th><th>方向</th><th>形</th><th>合図</th><th class="n">条件</th><th class="n">R</th><th>チャート</th><th>種類</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">行を押すと編集できます。カレンダーはエントリー日時の日に表示し、日付を押すとその日の記録だけになります。</p>
+<p class="note">行を押すと編集できます。カレンダーはエントリー日時の日に表示し、日付を押すとその日の記録だけになります。銘柄名は緑がプラス、赤がマイナス、点線の枠が見送りです。</p>
 </section>
 
 <!-- 集計 -->
@@ -382,8 +383,8 @@ function renderCal(rs){
   $('calSum').innerHTML=`エントリー ${en.length}件・見送り ${mon.length-en.length}件・合計 <b class="${cR(a.sum)}">${fR(a.sum)}${a.sum==null?'':'R'}</b>・勝率 ${a.n?Math.round(a.win/a.n*100)+'%':'—'}`;
   let h=['日','月','火','水','木','金','土'].map(w=>`<span class="wd">${w}</span>`).join('')+'<span></span>'.repeat(lead);
   for(let i=1;i<=days;i++){
-    const k=`${calYm}-${String(i).padStart(2,'0')}`,d=by[k]||[],e=d.filter(r=>r.status!=='skip'),sk=d.length-e.length,t=sumR(d),open=e.length-t.n;
-    h+=`<button type="button" data-day="${k}" class="${k===today?'today':''}" aria-pressed="${k===calDay}"${d.length?'':' disabled'}><span class="d">${i}</span>${t.sum!=null?`<span class="r ${cR(t.sum)}">${fR(t.sum)}</span>`:''}${e.length?`<span class="c">${e.length}件${open?'・未':''}</span>`:''}${sk?`<span class="c">見送${sk}</span>`:''}</button>`;
+    const k=`${calYm}-${String(i).padStart(2,'0')}`,d=by[k]||[],t=sumR(d);
+    h+=`<button type="button" data-day="${k}" class="${k===today?'today':''}" aria-pressed="${k===calDay}"${d.length?'':' disabled'}><span class="d">${i}</span>${t.sum!=null?`<span class="r ${cR(t.sum)}">${fR(t.sum)}</span>`:''}${[...d].reverse().map(r=>{const sk=r.status==='skip',x=sk?null:recR(r);return `<span class="p ${sk?'skip':cR(x)}">${esc(r.pair)}${!sk&&x==null?'（未）':''}</span>`}).join('')}</button>`;
   }
   $('cal').innerHTML=h;
   $('calPick').textContent=calDay?`${Number(calDay.slice(5,7))}月${Number(calDay.slice(8))}日の記録`:`${m}月の記録`;
