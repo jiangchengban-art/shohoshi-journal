@@ -44,7 +44,8 @@ button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-weight
 .gr .gb{display:flex;gap:3px}
 .gr .gb button{min-width:38px;min-height:38px;padding:0;background:var(--panel);border-color:var(--rule)}
 .gr .gb button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:var(--panel);font-weight:700}
-.gr select{grid-column:1/-1}
+.gr select,.gr textarea{grid-column:1/-1}
+.gr textarea{min-height:38px;height:38px;border-color:var(--short)}
 .gH{--g:var(--long)}.gM{--g:var(--mid)}.gL{--g:var(--short)}
 .gt{white-space:nowrap;font-weight:700}.gt span{color:var(--g);margin-right:4px}
 .checks small{display:block;color:var(--mute);font-size:12px}
@@ -142,7 +143,7 @@ dialog::backdrop{background:#0008}
 <div class="card">
 <h3>チェック（根拠の強さ） <span class="gt" id="grTally"></span></h3>
 <div class="checks" id="checks"></div>
-<p class="note">高＝はっきり出ている／中＝出ているが弱い点がある／低＝かすかに出ている程度。確認できないものは選ばずに残します。同じボタンをもう一度押すと取り消せます。</p>
+<p class="note">高＝はっきり出ている／中＝出ているが弱い点がある／低＝かすかに出ている程度。低を選ぶと理由を書けます。確認できないものは選ばずに残します。同じボタンをもう一度押すと取り消せます。</p>
 <p class="note hidden" id="oldChecks"></p>
 </div>
 
@@ -265,13 +266,12 @@ const SIG={pattern:'パターン抜け',ma:'MA収束→拡散',both:'両方',oth
 const SIGOPT=[['pattern','パターン完成の抜け（ダブルボトム・三尊・切り上げ等）'],['ma','MAの収束→拡散（下位足MAが上位足MAから離れ始める）'],['both','両方'],['other','その他']];
 // チェック項目：[キー, 時間足, 文言, 説明, 集計用の短い名前]
 const CHECKS=[
- ['dev','日足・週足','MA同士の乖離を埋める動きが出そうか','離れたMA同士が近づく動きが、{買い}の追い風になるか（向かい風なら低）','日週 乖離'],
+ ['dev','日足・週足','MA同士が乖離しているか','乖離を埋める動きが出たとき、{買い}の追い風になるか（向かい風なら低）','日週 乖離'],
  ['gran','日足・週足','グランビルの優位性があるか','MAに{支えられて}{上昇}する位置か。MAの向きも合っているか','日週 グランビル'],
- ['form','4時間足','{形}','{形説明}','4H 形'],
  ['gg','4時間足','グランビルの中のグランビル','日足MA↔4時間足MA と 4時間足MA↔1時間足MA の収束→拡散が重なっているか','4H GG'],
  ['sig','{足}','入る足の合図','どの合図が出たかを選び、その強さを付ける','入る合図'],
  ['sl','損切り','{切り上げた安値の下}に置けるか','LCの位置がはっきり決まっているか','損切り'],
- ['wall','目標','1:2 までに強い壁がないか','何もなければ高。強い壁があれば入らない','1:2の壁'],
+ ['wall','目標','1:2 までに抵抗帯がないか','何もなければ高。はっきりした抵抗帯があれば入らない','1:2の抵抗帯'],
 ];
 const GRD={H:'高',M:'中',L:'低'};
 // 高・中・低になる前の記録（○だけ）の項目名
@@ -281,12 +281,6 @@ const graded=r=>CHECKS.some(c=>GRD[r.grades?.[c[0]]]);
 const cnt=(g,k)=>CHECKS.filter(c=>g?.[c[0]]===k).length;
 const tally=g=>Object.keys(GRD).map(k=>[k,cnt(g,k)]).filter(x=>x[1]).map(([k,n])=>`<span class="g${k}">${GRD[k]}${n}</span>`).join('');
 const FLIP={long:{'買い':'買い','支えられて':'支えられて','押し':'押し','上昇':'上昇','高値':'高値','切り上げた安値の下':'切り上げた安値の下','押し目買い':'押し目買い','高値掴み':'高値掴み'},short:{'買い':'売り','支えられて':'抑えられて','押し':'戻し','上昇':'下落','高値':'安値','切り上げた安値の下':'切り下げた高値の上','押し目買い':'戻り売り','高値掴み':'安値掴み'}};
-const SHAPE={
- '':['エントリーの形に合っている','上の「エントリーの形」を選ぶと内容が変わります'],
- tenkan:['転換の形が見えている','{高値}更新の失敗やパターン完成で、流れが変わり始めている'],
- hatsu:['転換後の最初の{押し}の形','転換 → 最初の{押し} → 再{上昇}が見えている'],
- keizoku:['3波のあとの{押し}の形','3波が出たあとの{押し}。何波目かを数えている'],
-};
 const PARTS=[2,3,4];
 const OUT={open:'未決済',tp:'目標到達',be:'建値',sl:'損切り',px:'途中決済（R）'};
 
@@ -317,19 +311,20 @@ function syncForm(){
   $('wnumBox').classList.toggle('hidden',k!=='keizoku');
 }
 
-let GR={};
+let GR={},WHY={}; // WHY＝低にした理由
 function drawChecks(){
   const d=val('dir')||'long',f=FLIP[d],sg=$('signal')?.value||'';
-  const sh=SHAPE[val('etype')||''],tr0=s=>s.replace(/\{(.+?)\}/g,(_,k)=>f[k]);
-  const tr=s=>esc(tr0(s.replace('{形}',sh[0]).replace('{形説明}',sh[1]).replace('{足}',TF[$('tf').value]||'入る足')));
-  $('checks').innerHTML=CHECKS.map(c=>`<div class="gr" data-k="${c[0]}"><span><span class="tfl">${tr(c[1])}</span>${tr(c[2])}<small>${tr(c[3])}</small></span><span class="gb" role="group" aria-label="${tr(c[2])}の強さ">${Object.entries(GRD).map(([k,v])=>`<button type="button" data-g="${k}">${v}</button>`).join('')}</span>${c[0]==='sig'?`<select id="signal" required aria-label="入る足の合図"><option value="">合図を選んでください</option>${SIGOPT.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>`:''}</div>`).join('');
+  const tr0=s=>s.replace(/\{(.+?)\}/g,(_,k)=>f[k]);
+  const tr=s=>esc(tr0(s.replace('{足}',TF[$('tf').value]||'入る足')));
+  $('checks').innerHTML=CHECKS.map(c=>`<div class="gr" data-k="${c[0]}"><span><span class="tfl">${tr(c[1])}</span>${tr(c[2])}<small>${tr(c[3])}</small></span><span class="gb" role="group" aria-label="${tr(c[2])}の強さ">${Object.entries(GRD).map(([k,v])=>`<button type="button" data-g="${k}">${v}</button>`).join('')}</span>${c[0]==='sig'?`<select id="signal" required aria-label="入る足の合図"><option value="">合図を選んでください</option>${SIGOPT.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>`:''}<textarea class="hidden" rows="1" placeholder="低にした理由" aria-label="${tr(c[2])}：低にした理由">${esc(WHY[c[0]]||'')}</textarea></div>`).join('');
   $('signal').value=sg;paintGr();
 }
 function paintGr(){
-  document.querySelectorAll('#checks .gr').forEach(e=>{const g=GR[e.dataset.k];e.className='gr'+(g?' g'+g:'');e.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g))});
+  document.querySelectorAll('#checks .gr').forEach(e=>{const g=GR[e.dataset.k];e.className='gr'+(g?' g'+g:'');e.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g));e.querySelector('textarea').classList.toggle('hidden',g!=='L')});
   $('grTally').innerHTML=tally(GR);
 }
 $('checks').onclick=e=>{const b=e.target.closest('button[data-g]');if(!b)return;const k=b.closest('.gr').dataset.k;if(GR[k]===b.dataset.g)delete GR[k];else GR[k]=b.dataset.g;paintGr()};
+$('checks').addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA')WHY[e.target.closest('.gr').dataset.k]=e.target.value});
 function showOld(r){const o=r&&!graded(r)?oldCk(r):[];$('oldChecks').classList.toggle('hidden',!o.length);$('oldChecks').textContent=o.length?'以前のチェック：'+o.join('、')+'（高・中・低を選ぶと、新しい集計に入ります）':''}
 function drawExits(){
   $('exits').innerHTML=PARTS.map((p,i)=>`<div class="exit"><span>1/3 → 1:${p}</span><select id="o${i}">${Object.entries(OUT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input type="number" step="any" id="x${i}" inputmode="decimal" placeholder="R（例 0.8）" aria-label="決済したR"><span class="r" id="r${i}">—</span></div>`).join('');
@@ -351,7 +346,7 @@ function recR(r){let t=0;for(let i=0;i<3;i++){const x=partR(r.exits?.[i]?.o,r.ex
 
 function readForm(){
   return {dir:val('dir'),status:val('status'),dt:$('dt').value,dtx:val('status')==='skip'?'':$('dtx').value,pair:$('pair').value,skipReason:$('skipReason').value.trim(),
-    wave:val('etype')||'',wnum:val('etype')==='keizoku'?$('wnum').value:'',tf:$('tf').value,signal:$('signal').value,grades:{...GR},
+    wave:val('etype')||'',wnum:val('etype')==='keizoku'?$('wnum').value:'',tf:$('tf').value,signal:$('signal').value,grades:{...GR},lowWhy:Object.fromEntries(CHECKS.map(c=>[c[0],(WHY[c[0]]||'').trim()]).filter(([k,v])=>v&&GR[k]==='L')),
     exits:PARTS.map((p,i)=>({o:$('o'+i).value,r:num('x'+i)})),
     moveBe:$('moveBe').checked,pnl:num('pnl'),urls:{d1:$('u1').value.trim(),h4:$('u4').value.trim(),h1:$('uh').value.trim()},memo:$('memo').value};
 }
@@ -359,12 +354,12 @@ function fillForm(r){
   $(r.dir==='short'?'dir-short':'dir-long').checked=true;$(r.status==='skip'?'st-skip':'st-entry').checked=true;
   $('dt').value=r.dt||'';$('dtx').value=r.dtx||'';setPair(r.pair||'');$('skipReason').value=r.skipReason||'';
   drawForms();if(r.wave&&$('et-'+r.wave))$('et-'+r.wave).checked=true;$('wnum').value=r.wnum||'';$('tf').value=TF[r.tf]?r.tf:'h1';syncForm();
-  GR={...(r.grades||{})};drawChecks();$('signal').value=r.signal||'';showOld(r);
+  GR={...(r.grades||{})};WHY={...(r.lowWhy||{})};drawChecks();$('signal').value=r.signal||'';showOld(r);
   PARTS.forEach((p,i)=>{$('o'+i).value=r.exits?.[i]?.o||'open';const x=r.exits?.[i];$('x'+i).value=x?.o==='px'?(partR('px',x,0,r)?.toFixed(2)??''):''});
   $('moveBe').checked=!!r.moveBe;$('pnl').value=r.pnl??'';$('u1').value=r.urls?.d1||'';$('u4').value=r.urls?.h4||'';$('uh').value=r.urls?.h1||'';$('memo').value=r.memo||'';
   syncStatus();calc();drawShots();
 }
-function resetForm(){editing=null;$('f').reset();setPair('');GR={};$('checks').innerHTML='';showOld(null);$('dt').value=localNow();drawForms();drawChecks();drawExits();syncStatus();calc();drawShots();$('formTitle').textContent='新しい記録';$('delBtn').classList.add('hidden');$('saveBtn').textContent='保存する'}
+function resetForm(){editing=null;$('f').reset();setPair('');GR={};WHY={};$('checks').innerHTML='';showOld(null);$('dt').value=localNow();drawForms();drawChecks();drawExits();syncStatus();calc();drawShots();$('formTitle').textContent='新しい記録';$('delBtn').classList.add('hidden');$('saveBtn').textContent='保存する'}
 function syncStatus(){const sk=val('status')==='skip';$('skipBox').classList.toggle('hidden',!sk);$('dtxBox').classList.toggle('hidden',sk)}
 // 一覧にない古い銘柄も選べるように追加する
 function setPair(v){const p=$('pair');p.querySelectorAll('option[data-extra]').forEach(o=>o.remove());if(v&&![...p.options].some(o=>o.value===v)){const o=new Option(v+'（以前の記録）',v);o.dataset.extra=1;p.add(o)}p.value=v}
@@ -453,7 +448,7 @@ function renderStats(){
   tbl('byWave',[...WAVES.flatMap(w=>[[`${w[1]}（${w[2]}）`,E.filter(r=>r.wave===w[0])],[`　${w[1]}・買い`,E.filter(r=>r.wave===w[0]&&r.dir==='long')],[`　${w[0]==='hatsu'?'初戻し':w[1]}・売り`,E.filter(r=>r.wave===w[0]&&r.dir==='short')]]),...Object.entries(WNUM).map(([k,v])=>[`継続の内訳：${v}`,E.filter(r=>r.wave==='keizoku'&&r.wnum===k)]),...Object.entries(TF).map(([k,v])=>[`時間足：${v}`,E.filter(r=>(r.tf||'h1')===k)])]);
   tbl('bySignal',Object.entries(SIG).map(([k,v])=>[v,E.filter(r=>r.signal===k)]));
   const G=E.filter(graded),hi=r=>cnt(r.grades,'H');
-  tbl('byGrade',[['高が5〜7つ',G.filter(r=>hi(r)>=5)],['高が3〜4つ',G.filter(r=>hi(r)>=3&&hi(r)<5)],['高が0〜2つ',G.filter(r=>hi(r)<3)],['強さなし（以前の記録など）',E.filter(r=>!graded(r))]]);
+  tbl('byGrade',[['高が5〜6つ',G.filter(r=>hi(r)>=5)],['高が3〜4つ',G.filter(r=>hi(r)>=3&&hi(r)<5)],['高が0〜2つ',G.filter(r=>hi(r)<3)],['強さなし（以前の記録など）',E.filter(r=>!graded(r))]]);
   tbl('byItem',CHECKS.flatMap(c=>[...Object.entries(GRD).map(([k,v])=>[`${c[4]}：${v}`,G.filter(r=>r.grades[c[0]]===k)]),[`${c[4]}：選択なし`,G.filter(r=>!GRD[r.grades[c[0]]])]].filter(([n,rs])=>!n.endsWith('選択なし')||rs.length)));
   tbl('byCond',[['建値に移した',E.filter(r=>r.moveBe)],['建値に移さなかった',E.filter(r=>!r.moveBe)],['買い',E.filter(r=>r.dir==='long')],['売り',E.filter(r=>r.dir==='short')]]);
   tbl('bySkip',[['見送り全体',S],...WAVES.map(w=>[w[1],S.filter(r=>r.wave===w[0])]).filter(([,rs])=>rs.length)]);
@@ -465,9 +460,9 @@ const stamp=()=>localNow().replace(/[-:T]/g,'').slice(0,12);
 function markExp(){try{localStorage.setItem(EXP,new Date().toISOString())}catch(e){}renderData()}
 $('expJson').onclick=()=>{dl(`shohoshi-journal-${stamp()}.json`,JSON.stringify({app:'shohoshi-journal',v:1,exportedAt:new Date().toISOString(),records:DB},null,1),'application/json');markExp()};
 $('expCsv').onclick=()=>{
-  const H=['エントリー日時','エグジット日時','銘柄','種類','方向','形','何波目','入る足','合図',...CHECKS.map(c=>c[4]),'以前のチェック','1:2分','1:3分','1:4分','合計R','建値移動','損益円','見送り理由','メモ','日足URL','4時間足URL','入る足URL'];
+  const H=['エントリー日時','エグジット日時','銘柄','種類','方向','形','何波目','入る足','合図',...CHECKS.map(c=>c[4]),'低の理由','以前のチェック','1:2分','1:3分','1:4分','合計R','建値移動','損益円','見送り理由','メモ','日足URL','4時間足URL','入る足URL'];
   const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const L=live().map(r=>[fmtDt(r.dt),fmtDt(r.dtx),r.pair,r.status==='skip'?'見送り':'エントリー',r.dir==='long'?'買い':'売り',wn(r.wave,r.dir),r.wave==='keizoku'?WNUM[r.wnum]||'':'',TF[r.tf||'h1'],SIG[r.signal]||'',...CHECKS.map(c=>GRD[r.grades?.[c[0]]]||''),oldCk(r).join('・'),...[0,1,2].map(i=>{const x=r.exits?.[i];return x?.o==='px'?(partR('px',x,0,r)?.toFixed(2)??''):OUT[x?.o]||''}),recR(r)?.toFixed(2)??'',r.moveBe?'○':'',r.pnl,r.skipReason,r.memo,r.urls?.d1,r.urls?.h4,r.urls?.h1]);
+  const L=live().map(r=>[fmtDt(r.dt),fmtDt(r.dtx),r.pair,r.status==='skip'?'見送り':'エントリー',r.dir==='long'?'買い':'売り',wn(r.wave,r.dir),r.wave==='keizoku'?WNUM[r.wnum]||'':'',TF[r.tf||'h1'],SIG[r.signal]||'',...CHECKS.map(c=>GRD[r.grades?.[c[0]]]||''),CHECKS.filter(c=>r.lowWhy?.[c[0]]).map(c=>`${c[4]}：${r.lowWhy[c[0]]}`).join(' ／ '),oldCk(r).join('・'),...[0,1,2].map(i=>{const x=r.exits?.[i];return x?.o==='px'?(partR('px',x,0,r)?.toFixed(2)??''):OUT[x?.o]||''}),recR(r)?.toFixed(2)??'',r.moveBe?'○':'',r.pnl,r.skipReason,r.memo,r.urls?.d1,r.urls?.h4,r.urls?.h1]);
   dl(`shohoshi-journal-${stamp()}.csv`,'﻿'+[H,...L].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');markExp();
 };
 $('impFile').onchange=async e=>{
