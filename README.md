@@ -13,7 +13,7 @@ https://jiangchengban-art.github.io/shohoshi-journal/ を開きます（スマ�
 
 ## データの保存場所
 
-記録はブラウザの localStorage（キー `shohoshi_journal_v1`）にだけ保存されます。リポジトリには入りません。端末やブラウザを変えるときは、JSON で書き出してから読み込んでください。
+記録はこの端末のブラウザ（localStorage、キー `shohoshi_journal_v1`）に保存されます。ログイン中は Firestore にも同期されます。リポジトリには入りません。端末やブラウザを変えるときは、JSON で書き出してから読み込んでください。
 
 ## 手法のルール
 
@@ -30,3 +30,7 @@ PC とスマホで同じ記録を見るため、Google ログイン＋ Firestore
 - 記録は今までどおりまず端末（localStorage）に保存され、ログイン中はクラウドとも合わせます。ネットがなくても入力できます。
 - 同じ記録は更新日時の新しい方が残り、合わせても記録は消えません。
 - 記録の中身は GitHub には置きません（Firestore の `users/{uid}/records/{id}`）。
+
+## 旧仕様
+
+2026-12-18〜12-31 の変更前の内容は [docs/旧仕様_2026-12.md](docs/旧仕様_2026-12.md) にあります。
